@@ -299,6 +299,17 @@ By default, **all your data stays in your browser** (IndexedDB). That's great fo
 - All app state keyed by workspace (`sovereign-aeo-tracker-*`) — runs, prompts, settings, SRO results.
 - NOT synced (kept local on purpose): theme preference, workspace list, active workspace — these are per-device UI choices.
 
+## Deploy to Floo
+
+[Floo](https://getfloo.com) is an alternative to Vercel for running this app in production: your agent deploys and manages the web app, its secrets and scheduled jobs through Floo's MCP server and API. Like the Vercel path, it deploys with zero configuration and lands on the sample dataset until you add keys.
+
+1. Connect your agent to Floo's remote MCP server at `https://api.getfloo.com/mcp` (Streamable HTTP, OAuth or `Authorization: Bearer <FLOO_KEY>`). Setup: [Floo MCP docs](https://getfloo.com/docs/guides/mcp).
+2. Ask the agent to deploy this repo on Floo as a Node.js app (`npm run build`, then `npm start`; Node.js 20.9+). You now have a live URL showing the sample dashboard.
+3. To track real engines, add `BRIGHT_DATA_KEY` (and `OPENROUTER_KEY` for the analysis layer, plus `GEMINI_API_KEY` for the SRO grounding stage) as Floo environment secrets, set `NEXT_PUBLIC_SITE_URL` to your Floo URL, and redeploy. Add `MCP_TOKEN` the same way if you want the tracker's own [`/api/mcp` endpoint](#mcp-server) turned on.
+4. For unattended scheduled work, add a Floo scheduled job (for example a daily cron expression such as `0 9 * * *`) that calls an API route on your deployment, instead of Vercel Cron. The in-app Automation scheduler and the CLI/GitHub Actions path work unchanged.
+
+**Persistence note:** the default stays local-first (IndexedDB in your browser), exactly as on Vercel. Optional cloud sync still uses Supabase, because `lib/server/kv-store.ts` talks to the `kv_store` table through the Supabase client (`SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY`), not through a raw Postgres `DATABASE_URL`. If you enable cloud sync on Floo, set those same Supabase variables (and `NEXT_PUBLIC_CLOUD_STORAGE_ENABLED=true` and `STATE_SYNC_SECRET`) as Floo secrets and run `supabase/migrations/001_kv_store.sql` in your Supabase project, as in [the Supabase setup above](#-optional-cloud-persistence-with-supabase). Floo's managed Postgres is not a drop-in replacement for that sync path today.
+
 ## MCP server
 
 Your deploy doubles as a remote MCP server at `/api/mcp` (Streamable HTTP, stateless). Agents get four tools that run on your own keys:
@@ -416,7 +427,7 @@ All routes include input validation and error handling. Most routes use in-memor
 | SRO Grounding | Google Gemini API (`@google/genai`) |
 | SERP Data | Bright Data SERP API |
 | Web Scraping | Bright Data Web Unlocker |
-| Deployment | Vercel |
+| Deployment | Vercel or Floo |
 
 ## FAQ
 

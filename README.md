@@ -1,60 +1,36 @@
-<p align="center">
-  <img src="public/banner.svg" alt="GEO/AEO Tracker – Open-source AI visibility dashboard" width="100%"/>
-</p>
+![GEO/AEO Tracker. Forkful’s average visibility score rose from 23 to 74 in the demo.](public/banner.png)
 
-<p align="center">
-  <a href="https://brightdata.com/?utm_source=geo-tracker-os"><img src="https://img.shields.io/badge/Powered%20by-Bright%20Data-00d4aa?style=for-the-badge&logo=data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIxMCIgZmlsbD0id2hpdGUiLz48L3N2Zz4=" alt="Powered by Bright Data"/></a>
-  <a href="https://geo-aeo-tracker-wine.vercel.app"><img src="https://img.shields.io/badge/Live%20Demo-▶-blue?style=for-the-badge" alt="Live Demo"/></a>
-  <a href="#deploy-to-vercel"><img src="https://img.shields.io/badge/Deploy-Vercel-black?style=for-the-badge&logo=vercel" alt="Deploy to Vercel"/></a>
-  <a href="https://www.npmjs.com/package/geo-aeo-tracker"><img src="https://img.shields.io/npm/v/geo-aeo-tracker?style=for-the-badge&logo=npm&label=CLI&color=cb3837" alt="CLI on npm"/></a>
-</p>
+# Free prompt tracker for ChatGPT, Gemini and Google AI Mode
 
-<h1 align="center">GEO/AEO Tracker</h1>
+GEO/AEO Tracker shows how often AI answers mention your brand, which competitors come up instead and where the answers link. Save the questions your buyers ask, run them again and compare the results by engine and country.
 
-<p align="center">
-  Open-source, self-hosted AI visibility tracker and AEO checker.<br/>
-  Track your brand in ChatGPT, Perplexity, Gemini and Google AI Mode from a dashboard, an MCP server or the CLI.
-</p>
+**[Try the live demo](https://geo-aeo-tracker-wine.vercel.app)** · [Quick start](#quick-start) · [CLI](#cli) · [MCP server](#mcp-server) · [Deploy to Vercel](#deploy-to-vercel)
 
-<p align="center">
-  <a href="#features"><strong>Features</strong></a> · 
-  <a href="#quick-start"><strong>Quick Start</strong></a> · 
-  <a href="#deploy-to-vercel"><strong>Deploy</strong></a> · 
-  <a href="#-optional-cloud-persistence-with-supabase"><strong>Cloud Sync</strong></a> · 
-  <a href="#mcp-server"><strong>MCP</strong></a> · 
-  <a href="#cli"><strong>CLI</strong></a> · 
-  <a href="#api-routes"><strong>API</strong></a>
-</p>
+## What can I track for free?
 
-GEO/AEO Tracker is an open-source, self-hosted alternative to paid AI visibility tools such as Semrush AI Visibility and AthenaHQ. Each run scores your brand from 0 to 100 on mentions, position, frequency, citations and sentiment, and adds citation analysis, competitor battlecards and SRO analysis. It is for marketers, SEO teams and founders who want to own their data and their code. The software is free under the MIT license. Bright Data, OpenRouter and Gemini bill per API call. [Try the live demo](https://geo-aeo-tracker-wine.vercel.app).
+Explore 107 sample answers in the demo or [audit a page](#ai-visibility-checker-geoaeo-audit) without an API key. The software is free to self-host under the MIT license. Live prompt tracking uses your own [Bright Data](https://brightdata.com/?utm_source=geo-tracker-os) account and can incur charges. Optional analysis uses OpenRouter and Gemini.
 
----
+## Which prompts mention your brand?
 
-> 🌐 **Built with [Bright Data](https://brightdata.com/?utm_source=geo-tracker-os)** — the world's leading web data platform.
-> GEO/AEO Tracker uses Bright Data's AI Scraper API to reliably collect structured responses from 4 AI engines.
-> [Get your API key →](https://brightdata.com/?utm_source=geo-tracker-os)
+In the demo, Forkful appears in **72 of 107 answers**. Look at one question in particular.
 
----
+> What should I look for when choosing a healthy meal kit subscription?
 
-## Why
+| ChatGPT in the US | Feb 11 | Feb 14 |
+| --- | --- | --- |
+| Mentions Forkful | Yes | No |
+| Links to forkful.com | Yes | No |
+| Visibility score | 89/100 | 19/100 |
 
-AI models are replacing traditional search for millions of queries. If your brand isn't visible in ChatGPT, Perplexity, or Gemini responses, you're invisible to a growing audience.
+Both answers cite Good Housekeeping. The later answer also links to GreenPlate, a competitor. In **Overview**, open the prompt under **Prompt changes** to compare both answers and the pages they cite.
 
-Paid AI visibility plans in the table below run $165 to $295 a month, and they keep your data on their servers. [AEO and GEO tools compared](#aeo-and-geo-tools-compared) lists current prices and plan limits.
-
-**GEO/AEO Tracker** is the alternative:
-
-- 🔑 **BYOK** (Bring Your Own Keys): results are stored in your browser by default
-- 🤖 **4 AI engines** simultaneously: ChatGPT, Perplexity, Gemini and Google AI Mode
-- 💸 **Free software, pay-per-call data**: the code is MIT licensed, and Bright Data, OpenRouter and Gemini bill per call
-- 🛡️ **Local-first** by default: IndexedDB + localStorage, no external database
-- ☁️ **Optional cloud sync** via your own Supabase project (free tier) for multi-device access
+Results stay in your browser by default. You can sync them to your own Supabase project.
 
 ## AEO and GEO tools compared
 
 | Tool | Plan and price | Engines on that plan | Prompt allowance | Open source / self-hosted | Where data lives |
 |------|-------------|-----------------------|------------------|---------------------------|------------------|
-| **GEO/AEO Tracker** | Free (MIT), you pay API providers per call | ChatGPT, Perplexity, Gemini, Google AI Mode | No plan cap, limited by your API spend | Yes, MIT | Your browser (optional own Supabase) |
+| **GEO/AEO Tracker** | Free (MIT), you pay API providers per call | ChatGPT, Gemini, Google AI Mode | No plan cap, limited by your API spend | Yes, MIT | Your browser (optional own Supabase) |
 | [Semrush SEO + AI Search Starter](https://www.semrush.com/pricing/seo-ai-search/) (includes AI Visibility) | $199/month monthly, $165.17/month billed annually | Google Search, ChatGPT, Perplexity, Gemini and more | 50 prompts tracked daily | No | Vendor cloud |
 | [AthenaHQ Starter](https://www.athenahq.ai/pricing) | $295/month | 11 models including ChatGPT, Perplexity, AI Overviews, AI Mode, Gemini, Claude, Copilot, Grok, DeepSeek, Meta AI, Mistral | 3,600 credits a month (1 credit = 1 AI response) | No | Vendor cloud |
 
@@ -72,42 +48,43 @@ GEO/AEO Tracker is the better pick when you want:
 
 ## Features
 
-### 📋 13 Feature Tabs
+### Dashboard tabs
 
 | Tab | What it does |
 |-----|-------------|
-| ⚙️ **Project Settings** | Brand name, aliases, website, industry, keywords, description |
-| 💬 **Prompt Hub** | Manage tracking prompts with `{brand}` injection. Run single or batch across models in parallel |
-| 🎭 **Persona Fan-Out** | Generate persona-specific prompt variants (CMO, SEO Lead, Founder, etc.) |
-| 🔍 **Niche Explorer** | AI-generated high-intent queries for your niche |
-| 📝 **Responses** | Browse AI responses with brand/competitor highlighting, filters, and search |
-| 📊 **Visibility Analytics** | Score trends over time via Recharts line charts. CSV export |
-| 🔗 **Citations** | Domain-grouped citation frequency analysis |
-| 🎯 **Citation Opportunities** | URLs where competitors get cited but you don't, with outreach briefs |
-| ⚔️ **Competitor Battlecards** | AI-generated side-by-side competitor analysis with strengths/weaknesses |
-| 🏥 **AEO Audit** | Site readiness check: llms.txt, AI crawler access (robots.txt), Schema.org, BLUF density, heading structure |
-| 📡 **SRO Analysis** | Deep pipeline: Cross-Platform Citations → SERP → Page Scraping → Site Context → LLM Analysis (Gemini Grounding runs in the `bulk-sro` API). Produces SRO Score (0–100), prioritized recommendations, content gaps & competitor insights |
+| **Project settings** | Brand name, aliases, website, industry, keywords, description |
+| **Prompt hub** | Manage tracking prompts with `{brand}` injection. Run single or batch across models in parallel |
+| **Persona Fan-Out** | Generate persona-specific prompt variants (CMO, SEO Lead, Founder, etc.) |
+| **Niche Explorer** | AI-generated high-intent queries for your niche |
+| **Answers** | Browse AI responses with brand/competitor highlighting, filters, and search |
+| **Overview** | Compare prompts, engines, mentions, sources and visibility scores over time. Export filtered answers as CSV or JSON. |
+| **Engine coverage** | Check country support and see which engines a new run will skip. |
+| **Citations** | Domain-grouped citation frequency analysis |
+| **Citation gaps** | URLs where competitors get cited but you don't, with outreach briefs |
+| **Competitor Battlecards** | AI-generated side-by-side competitor analysis with strengths/weaknesses |
+| **AEO Audit** | Site readiness check: llms.txt, AI crawler access (robots.txt), Schema.org, BLUF density, heading structure |
+| **SRO Analysis** | Deep pipeline: Cross-Platform Citations → SERP → Page Scraping → Site Context → LLM Analysis (Gemini Grounding runs in the `bulk-sro` API). Produces SRO Score (0–100), prioritized recommendations, content gaps & competitor insights |
 | ⏱️ **Automation** | Cron / GitHub Actions templates for scheduled runs |
-| 📖 **Documentation** | Searchable 19-section guide covering every feature |
+| **Documentation** | Searchable 19-section guide covering every feature |
 
-### 🚀 Core Capabilities
+### Core Capabilities
 
-- 🤖 **Multi-model tracking** across ChatGPT, Perplexity, Gemini and Google AI Mode
-- 🌍 **Geo-scoped tracking**: run visibility checks by country and compare markets, with a "visibility by country" breakdown
+- **Prompt tracking** across ChatGPT, Gemini and Google AI Mode. [Check engine availability](#which-ai-engines-does-it-track).
+- **Geo-scoped tracking**: run visibility checks by country and compare markets, with a "visibility by country" breakdown
 - � **SRO Analysis**: multi-stage pipeline scoring how well your page is optimized for AI search results
-- 🧪 **Rank Signal**: paired A/B tests inside the SRO tab that measure whether one text feature (a number, a named source, a freshness clause, …) changes which passage a model picks
-- 📈 **Visibility scoring** (0–100): brand mentions, position, frequency, citations, sentiment
-- 🔌 **MCP server**: ask your AI agent to check brand visibility, pull Google results or audit a page, through `/api/mcp` on your own deploy
-- ⌨️ **CLI**: [`npx geo-aeo-tracker`](https://www.npmjs.com/package/geo-aeo-tracker) checks your brand's AI rank and runs the AEO audit from a terminal or a CI job
-- 🔔 **Drift alerts**: automatic notifications when your score changes significantly
+- **Rank Signal**: paired A/B tests inside the SRO tab that measure whether one text feature (a number, a named source, a freshness clause, …) changes which passage a model picks
+- **Visibility scoring** (0–100): brand mentions, position, frequency, citations, sentiment
+- **MCP server**: ask your AI agent to check brand visibility, pull Google results or audit a page, through `/api/mcp` on your own deploy
+- **CLI**: [`npx geo-aeo-tracker`](https://www.npmjs.com/package/geo-aeo-tracker) checks your brand's AI rank and runs the AEO audit from a terminal or a CI job
+- **Drift alerts**: automatic notifications when your score changes significantly
 - ⏰ **Scheduled auto-runs**: configurable interval-based batch scraping
-- 🚀 **Batch runs**: every prompt × engine combo, 4 at a time to stay inside the rate limit
-- 📅 **Historical comparison**: delta tracking across time periods
-- 🏢 **Multi-workspace**: manage multiple brands/projects independently
-- 🎨 **Dark/light/system** theme with a polished sidebar UI
-- 📱 **Mobile-responsive**: collapsible sidebar with hamburger menu, adaptive KPI grid, and scrollable model toolbar — works on any screen size
+- **Batch runs**: every prompt × engine combo, 4 at a time to stay inside the rate limit
+- **Historical comparison**: delta tracking across time periods
+- **Multi-workspace**: manage multiple brands/projects independently
+- **Light and dark themes** follow your system preference until you choose one.
+- **Mobile layout** lets you compare answers, filter reports and export results from your phone.
 
-### 🧪 Rank Signal
+### Rank Signal
 
 The SRO score says how often your page is used; Rank Signal tests *which text features* get a passage picked. After an SRO run, it takes passages from your page and the top competitors (topped up from the rest of the SERP top 10 when there are fewer than 40), builds two versions of each that differ in exactly one feature, and asks a judge model which one it would rather cite. Wins are scored with a Jeffreys posterior and read only at 20, 30 and 40 trials, so a verdict (positive, negative, no clear effect, or inconclusive) comes with its 95% interval. An S00 placebo, which rewords one sentence without changing its meaning or length, shows how much the judge reacts to being edited at all. It is a pairwise preference proxy, not live grounding selection. Method after DEJAN AI's Rank Signal (dejan.ai/optimizer-sample).
 
@@ -150,7 +127,7 @@ Next.js 16 + Turbopack
 │   ├── sovereign-dashboard.tsx     # Main shell — state, tabs, KPIs
 │   └── dashboard/
 │       ├── types.ts                # AppState, ScrapeRun, Provider, etc.
-│       └── tabs/                   # 13 tab components
+│       └── tabs/                   # Dashboard tab components
 ├── lib/
 │   ├── client/
 │   │   ├── sovereign-store.ts      # Storage API — IDB default, cloud when configured
@@ -183,7 +160,7 @@ Next.js 16 + Turbopack
 - **Bright Data SERP + Web Unlocker** for SRO pipeline data gathering
 - **Google Gemini API** for grounding analysis in SRO pipeline
 - **Zod** schema validation on all API routes
-- **Recharts** for analytics visualizations
+- **SVG** for analytics charts
 - **Tailwind CSS v4** with CSS custom properties for theming
 
 ## Quick Start
@@ -215,7 +192,7 @@ cp .env.example .env
 - **`BRIGHT_DATA_KEY`** — unlocks live AI-engine tracking. This is the one that matters: with no key the dashboard loads the sample dataset and tells you so in a banner. Add it and the same dashboard goes live.
 - **`OPENROUTER_KEY`** — powers LLM analysis (`/api/analyze`, `/api/sro-analyze`, `/api/site-context`). Without it, scraping still works and the analysis panels report that they are not configured. Model override via `OPENROUTER_MODEL` (default `google/gemini-3.5-flash`).
 - **`GEMINI_API_KEY`** — **separate from OpenRouter.** It powers only the Gemini *grounding* stage of the `bulk-sro` API, which uses Google Search grounding to see which pages Gemini actually cites in real time. OpenRouter can't do that, which is why it is its own key. Missing key skips that one stage; the rest of the SRO pipeline runs.
-- **`BRIGHT_DATA_DATASET_*`** — **you don't need these.** The app ships with Bright Data's public AI-Scraper dataset ID for every engine. Set one only to point an engine at a custom or private dataset from the [Scrapers Library](https://brightdata.com/cp/scrapers).
+- **`BRIGHT_DATA_DATASET_*`** — **you don't need these.** The app includes the default dataset IDs. Check [engine availability](#which-ai-engines-does-it-track) before a live run. Set one only to point an engine at a custom or private dataset from the [Scrapers Library](https://brightdata.com/cp/scrapers).
 - **`BRIGHT_DATA_SERP_ZONE`** / **`BRIGHT_DATA_UNLOCKER_ZONE`** — zone **names** for the SRO pipeline. They default to `serp_api1` and `web_unlocker1`, the names Bright Data's own docs use, so most accounts work untouched. Set them if you named your zones differently.
 - **`MCP_TOKEN`** turns on the [MCP server](#mcp-server) at `/api/mcp`. Clients send it as `Authorization: Bearer <token>`. Unset, the endpoint answers 503. **`MCP_ENGINE_TIMEOUT_MS`** (default `240000`) is the per-engine deadline for `check_visibility`.
 - **`RANK_SIGNAL_JUDGE_MODEL`** / **`RANK_SIGNAL_REWRITE_MODEL`** — Rank Signal's judge (default `google/gemini-3.6-flash`) and pair builder (default `OPENROUTER_MODEL`, then `google/gemini-3.5-flash`). Both must be in **`RANK_SIGNAL_ALLOWED_MODELS`** (comma list, defaults to those two) and in the route's price table. **`RANK_SIGNAL_MAX_USD_PER_HOUR`** (default `10`) caps server-side spend per instance; it is in-memory, so a stranger can use it up and lock you out until the hour resets, and the per-IP limit reads `x-vercel-forwarded-for`, then `x-real-ip`, then the last `x-forwarded-for` hop, so it is best-effort off Vercel. Put auth and a shared store (Upstash / Vercel KV) in front for hard limits.
@@ -239,7 +216,7 @@ npm run lint            # ESLint
 
 ## Deploy to Vercel
 
-> ✅ **Deploys with zero configuration.** No keys are requested during setup. The deployment lands on a working dashboard running the sample dataset, and you add keys afterwards to switch it to live data.
+> **Deploys with zero configuration.** No keys are requested during setup. The deployment lands on a working dashboard running the sample dataset, and you add keys afterwards to switch it to live data.
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fdanishashko%2Fgeo-aeo-tracker)
 
@@ -249,14 +226,14 @@ npm run lint            # ESLint
 
 Step 3 is genuinely optional. If you only wanted to look around, stop after step 2.
 
-### 🧪 Demo-Only Mode (optional)
+### Demo-Only Mode (optional)
 
 Want to deploy a read-only preview with sample data and no API keys?
 
 1. Add env var `NEXT_PUBLIC_DEMO_ONLY` = `true` in Vercel → Project Settings → Environment Variables
 2. Redeploy. The dashboard will load with pre-generated demo data instead of making live API calls
 
-### ☁️ Optional: Cloud persistence with Supabase
+### Optional: Cloud persistence with Supabase
 
 By default, **all your data stays in your browser** (IndexedDB). That's great for a single device, but if you want your runs, prompts, and settings to persist across devices — or survive clearing browser data — you can plug in a free Supabase project.
 
@@ -305,8 +282,8 @@ Your deploy doubles as a remote MCP server at `/api/mcp` (Streamable HTTP, state
 
 | Tool | What it returns | Bills |
 |------|-----------------|-------|
-| `list_engines` | The AI engines you can query, their Bright Data dataset IDs and known outages | Nothing |
-| `check_visibility` | One prompt sent to ChatGPT, Perplexity, Gemini and Google AI Mode in parallel. Per engine: visibility score (0 to 100, same scoring as the dashboard), sentiment, brand and competitor mentions, cited sources and whether your site is cited | Bright Data, once per engine |
+| `list_engines` | The engines eligible for a country, dataset IDs and skip reasons | Nothing |
+| `check_visibility` | One prompt sent to the selected engines in parallel. Per engine: visibility score (0 to 100, same scoring as the dashboard), sentiment, brand and competitor mentions, cited sources and whether your site is cited | Bright Data, once per engine |
 | `google_serp` | Google organic results for a keyword and your domain's rank | Bright Data, once |
 | `audit_page` | The AEO audit from the dashboard: llms.txt, AI crawler access, Schema.org, BLUF, headings and more, scored 0 to 100 | Nothing |
 
@@ -328,12 +305,36 @@ Any client that supports Streamable HTTP with custom headers works the same way:
 
 Good to know:
 
-- `check_visibility` takes 30 to 240 seconds, because it waits for the slowest engine. Each engine gets 240 seconds; one that runs out comes back as an error and the others still return. On Vercel the route stops at 300 seconds (`maxDuration`), so keep the default there. On your own server you can raise it with `MCP_ENGINE_TIMEOUT_MS`.
+- The default MCP deadline is 240 seconds per engine. A pending result includes a `resumeToken` when the provider has assigned a job. To check it again, pass that value as `resume_token` with the same prompt, country and brand. Set `engines` to just the pending engine. An incomplete answer stays out of the average.
 - Clients that send a progress token get a progress update as each engine finishes.
 - Results stay out of the dashboard. The dashboard keeps its data in your browser, which the server cannot read.
 - On a demo deploy (`NEXT_PUBLIC_DEMO_ONLY=true`) `/api/mcp` answers 403 like every other API route.
 
 ## CLI
+
+### Review saved answers without paying for a new run
+
+Choose **Overview → Export → JSON for CLI**. Replace `answers.json` below with the downloaded file. To try the same commands with the sample data, use `--demo` in place of `--file answers.json`.
+
+```bash
+npx geo-aeo-tracker report --demo
+npx geo-aeo-tracker changes --file answers.json --evidence 1
+npx geo-aeo-tracker answers --file answers.json --country US --engine chatgpt --json
+npx geo-aeo-tracker gaps --file answers.json
+```
+
+`changes` compares the last two answers for each prompt and engine in the selected period. By default it hides pairs from different countries. Use `--mixed` to include them or `--country US` to compare only US answers.
+
+### Check engine coverage
+
+```bash
+npx geo-aeo-tracker engines --country US
+npx geo-aeo-tracker check "Best meal kits?" --brand Forkful --country US --dry-run
+```
+
+A dry run shows planned requests and skipped engines without sending the prompt. If a live check returns a pending token, use [resume](cli/README.md) with the original prompt and engine before starting a new paid request.
+
+### Run a live check
 
 The same checks run from your terminal with `npx`, no deploy and no dashboard. The package is [`geo-aeo-tracker` on npm](https://www.npmjs.com/package/geo-aeo-tracker). Bring your own Bright Data key; the audit needs none.
 
@@ -341,10 +342,10 @@ The same checks run from your terminal with `npx`, no deploy and no dashboard. T
 export BRIGHT_DATA_KEY=your_key
 ```
 
-**Check your brand in AI answers** (ChatGPT, Perplexity, Gemini and Google AI Mode in parallel, scored like the dashboard):
+**Check your brand in AI answers**
 
 ```bash
-npx geo-aeo-tracker check "What is the best CRM for a small business?" --brand HubSpot --competitor Salesforce,Pipedrive,Zoho --website hubspot.com
+npx geo-aeo-tracker check "What is the best CRM for a small business?" --brand HubSpot --competitor Salesforce,Pipedrive,Zoho --website hubspot.com --engine chatgpt,gemini,google_ai
 ```
 
 ```
@@ -386,7 +387,7 @@ engines that miss us, the competitors they name instead, and the top 3 fixes.
 
 | Route | Runtime | Purpose |
 |-------|---------|---------|
-| `POST /api/scrape` | Node.js | Bright Data AI Scrapers — query AI models for brand mentions |
+| `POST /api/scrape` | Node.js | Returns the answer or HTTP 202. To retrieve a pending answer, send the original input with `resumeToken`. |
 | `POST /api/analyze` | Node.js | OpenRouter LLM inference: battlecards, niche queries |
 | `POST /api/audit` | Node.js | AEO site audit — llms.txt, schema, BLUF, heading checks |
 | `POST /api/sro-analyze` | Node.js | SRO final analysis — synthesizes all data into score + recommendations |
@@ -408,7 +409,7 @@ All routes include input validation and error handling. Most routes use in-memor
 | Framework | Next.js 16 + Turbopack |
 | Language | TypeScript (strict) |
 | Styling | Tailwind CSS v4 with `@theme inline` |
-| Charts | Recharts |
+| Charts | SVG |
 | Validation | Zod |
 | Storage | IndexedDB (idb-keyval) + localStorage, optional Supabase cloud sync |
 | AI Scraping | Bright Data Web Scraper API |
@@ -424,23 +425,23 @@ All routes include input validation and error handling. Most routes use in-memor
 The software is free under the MIT license. Bright Data, OpenRouter and Gemini bill per API call, so your cost depends on how many prompts and engines you run.
 
 ### Which AI engines does it track?
-It tracks the 4 engines Bright Data runs an AI scraper for: ChatGPT, Perplexity, Gemini and Google AI Mode. Copilot was removed in v1.7.0 because Bright Data retired its Copilot scraper. Grok was removed in v1.5.0, and Bright Data has listed its Grok scraper as unavailable since June 2026.
+ChatGPT, Gemini and Google AI Mode support live checks. Run `npx geo-aeo-tracker engines --country US` to check coverage for your market.
 
-On 10 November 2026 Bright Data listed its Perplexity scraper as temporarily unavailable. Perplexity runs return an error until Bright Data restores it. Outages are posted in the [Bright Data release notes](https://docs.brightdata.com/release-notes).
+Bright Data lists [Perplexity and Grok as unavailable](https://docs.brightdata.com/release-notes). The [scraper catalog](https://docs.brightdata.com/scrapers.json) lists Bing Copilot Search separately from the original Microsoft Copilot scraper, which the tracker removed in v1.7.0. Historical answers remain visible.
 
 ### Is there a CLI?
-Yes. `npx geo-aeo-tracker check "<prompt>" --brand <name>` scores your brand in ChatGPT, Perplexity, Gemini and Google AI Mode, and `npx geo-aeo-tracker audit <url>` runs the GEO/AEO audit for free. See [CLI](#cli).
+Yes. Run `npx geo-aeo-tracker audit <url>` for a free page audit. To check an AI answer, use `npx geo-aeo-tracker check "<prompt>" --brand <name> --engine chatgpt` with your Bright Data key. See [CLI](#cli).
 
 ### Does it have an MCP server?
 Yes. Set `MCP_TOKEN` and your deploy serves an MCP endpoint at `/api/mcp` with four tools: `list_engines`, `check_visibility`, `google_serp` and `audit_page`. Setup is in [MCP server](#mcp-server).
 
 ### How do I track my brand's rank in ChatGPT?
-Add the questions your buyers ask to the Prompt Hub and run them, or run `npx geo-aeo-tracker check "<prompt>" --brand <name> --engine chatgpt`. Each answer gets a visibility score from 0 to 100 from mentions, position, frequency, citations and sentiment, plus the competitors ChatGPT named and the sources it cited. Leave out `--engine` to compare ChatGPT with Perplexity, Gemini and Google AI Mode.
+Add the questions your buyers ask to the Prompt Hub and run them, or run `npx geo-aeo-tracker check "<prompt>" --brand <name> --engine chatgpt`. Each answer gets a visibility score from 0 to 100 from mentions, position, frequency, citations and sentiment, plus the competitors ChatGPT named and the sources it cited. Use `--engine chatgpt,gemini,google_ai` to compare engines.
 
 ### Is there a free AI visibility checker?
 The [AEO audit](#ai-visibility-checker-geoaeo-audit) is free and needs no key: `npx geo-aeo-tracker audit <url>` checks a page for AI search readiness. Checking your brand inside AI answers calls Bright Data, which bills per call.
 
-### Is there an open-source alternative to Profound or Peec AI?
+### Can I host the tracker myself?
 Yes. GEO/AEO Tracker is an MIT-licensed, self-hosted AI visibility tracker. It runs on your own API keys, keeps results in your browser or your own Supabase project, and you can change the code. Prices for paid tools are in [AEO and GEO tools compared](#aeo-and-geo-tools-compared).
 
 ### Where is my data stored?
@@ -453,7 +454,7 @@ Yes, for live tracking: set `BRIGHT_DATA_KEY`. Without it the dashboard shows a 
 Yes. The Automation tab has an in-app scheduler (hourly, every 6 hours, every 12 hours or daily) that runs while the browser tab is open, and explains how to set up Vercel Cron or GitHub Actions for unattended runs.
 
 ### Is there an open-source AI visibility tracker?
-Yes. GEO/AEO Tracker is MIT licensed and self-hosted. It tracks 4 engines, scores your visibility from 0 to 100, and shows citations and competitor battlecards. Paid plans are in [AEO and GEO tools compared](#aeo-and-geo-tools-compared).
+Yes. GEO/AEO Tracker is MIT licensed. It scores brand visibility from 0 to 100 and shows citations and competitor battlecards.
 
 ## For AI agents and LLMs
 

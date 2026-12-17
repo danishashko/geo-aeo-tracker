@@ -4,6 +4,28 @@ All notable changes to GEO/AEO Tracker are documented here.
 
 ---
 
+## [1.10.0] - 2026-12-18
+
+### Dashboard
+
+- Compare the same prompt, engine and country over time. Open a change to read both answers and inspect their citations.
+- Filter the light and dark dashboards by country, engine and date. Export the filtered answers to CSV or JSON.
+- Check engine availability before starting a batch. Perplexity history remains visible while new checks are paused. Schedules with no eligible engines stop until you select a supported engine.
+- Resume delayed Bright Data answers without submitting a second request.
+
+### CLI and MCP
+
+- Use `npx geo-aeo-tracker@1.10.0 report --demo` to try the free prompt tracker without a key. Use `changes --demo --evidence 1` to inspect a score change.
+- Use `report`, `answers`, `changes` and `gaps` with `--file` to analyze a dashboard JSON export locally.
+- Check country coverage with `engines --country HK` or preview a paid check with `--dry-run`. The CLI and MCP server use the same country restrictions as the dashboard.
+
+### Upgrade notes
+
+- Review scheduled checks after upgrading, especially if you previously selected Perplexity or Copilot. The tracker never substitutes a different engine for a retired one.
+- Self-hosted deployments now use Next.js 16.5.3. Reinstall dependencies and rebuild the app.
+
+---
+
 ## [CLI 1.9.1] - 2026-11-11
 
 - npm page: badges for version, Node, zero dependencies, AI engines, agent readiness, license and GitHub stars.

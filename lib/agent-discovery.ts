@@ -98,7 +98,7 @@ export function wantsMarkdown(accept: string | null | undefined): boolean {
 }
 
 const SUMMARY =
-  "Open-source, local-first dashboard that tracks how 4 AI models (ChatGPT, Perplexity, Gemini and Google AI Mode) mention your brand. Self-hosted, MIT licensed, bring your own API keys.";
+  "Free prompt tracker for ChatGPT, Gemini and Google AI Mode. Use the dashboard, CLI or MCP server to compare brand mentions and citations. Live checks use your own API keys.";
 
 const FEATURE_TABS: Array<[string, string]> = [
   [
@@ -120,7 +120,7 @@ const FEATURE_TABS: Array<[string, string]> = [
   ],
   [
     "Visibility Analytics",
-    "Score trends over time via Recharts line charts. CSV export",
+    "Visibility, mentions and sources over time. Same-country answer comparisons and CSV or JSON export.",
   ],
   ["Citations", "Domain-grouped citation frequency analysis"],
   [
@@ -139,12 +139,13 @@ const FEATURE_TABS: Array<[string, string]> = [
     "SRO Analysis",
     "Deep pipeline: Cross-Platform Citations → SERP → Page Scraping → Site Context → LLM Analysis (Gemini Grounding runs in the bulk-sro API). Produces SRO Score (0 to 100), prioritized recommendations, content gaps & competitor insights",
   ],
+  ["Engine coverage", "Check which engines support each country before starting a paid run"],
   ["Automation", "Cron / GitHub Actions templates for scheduled runs"],
   ["Documentation", "Searchable 19-section guide covering every feature"],
 ];
 
 const CAPABILITIES = [
-  "Multi-model tracking across ChatGPT, Perplexity, Gemini and Google AI Mode",
+  "Multi-model tracking across ChatGPT, Gemini and Google AI Mode",
   'Geo-scoped tracking: run visibility checks by country and compare markets, with a "visibility by country" breakdown',
   "SRO Analysis: multi-stage pipeline scoring how well your page is optimized for AI search results",
   "Rank Signal: paired A/B tests inside the SRO tab that measure whether one text feature (a number, a named source, a freshness clause) changes which passage a model picks",
@@ -156,8 +157,8 @@ const CAPABILITIES = [
   "Batch runs: every prompt × engine combo, 4 at a time to stay inside the rate limit",
   "Historical comparison: delta tracking across time periods",
   "Multi-workspace: manage multiple brands/projects independently",
-  "Dark/light/system theme with a polished sidebar UI",
-  "Mobile-responsive: collapsible sidebar with hamburger menu, adaptive KPI grid, and scrollable model toolbar",
+  "Dark and light themes, starting with your system preference",
+  "Responsive navigation and country filters",
 ];
 
 const API_ROUTES: Array<[string, string, string, string]> = [
@@ -165,7 +166,7 @@ const API_ROUTES: Array<[string, string, string, string]> = [
     "POST /api/scrape",
     "scrape",
     "Node.js",
-    "Bright Data AI Scrapers, query AI models for brand mentions",
+    "Check one prompt. For HTTP 202, retry the same input with its resumeToken to retrieve the existing job.",
   ],
   [
     "POST /api/analyze",
@@ -233,7 +234,7 @@ const TECH_STACK: Array<[string, string]> = [
   ["Framework", "Next.js 16 + Turbopack"],
   ["Language", "TypeScript (strict)"],
   ["Styling", "Tailwind CSS v4 with `@theme inline`"],
-  ["Charts", "Recharts"],
+  ["Charts", "SVG"],
   ["Validation", "Zod"],
   [
     "Storage",
@@ -297,23 +298,23 @@ export function llmsFullTxt(origin: string): string {
     "",
     `> ${SUMMARY}`,
     "",
-    "GEO/AEO Tracker is a dashboard that shows whether AI models mention your brand. It sends prompts you write to 4 AI models (ChatGPT, Perplexity, Gemini and Google AI Mode) and scores your visibility from 0 to 100 from brand mentions, position, frequency, citations and sentiment. It is for marketers, SEO leads and founders who want GEO and AEO (generative and answer engine optimization) data. You run it yourself with your own API keys and results stay in your browser by default. The software is free under the MIT license. You pay Bright Data, OpenRouter and Gemini only for the calls you make.",
+    "GEO/AEO Tracker is a dashboard that shows whether AI models mention your brand. It sends your prompts to ChatGPT, Gemini and Google AI Mode and scores your visibility from 0 to 100 from brand mentions, position, frequency, citations and sentiment. It is for marketers, SEO leads and founders who want GEO and AEO (generative and answer engine optimization) data. You run it yourself with your own API keys and results stay in your browser by default. The software is free under the MIT license. You pay Bright Data, OpenRouter and Gemini only for the calls you make.",
     "",
     `Source: ${REPO_URL} (MIT license). Live demo: ${origin}/demo`,
     "",
     "## Why",
     "",
-    "AI models are replacing traditional search for millions of queries. If your brand isn't visible in ChatGPT, Perplexity, or Gemini responses, you're invisible to a growing audience.",
+    "Compare answers to the same prompt and see which sources an engine cited when it left your brand out.",
     "",
     "- BYOK (Bring Your Own Keys): results are stored in your browser by default",
-    "- 4 AI models tracked in parallel",
+    "- Live checks skip unsupported countries and unavailable engines. Historical Perplexity answers stay available.",
     "- Free MIT-licensed software: you pay only the API providers, per call",
     "- Local-first by default: IndexedDB + localStorage, no external database",
     "- Optional cloud sync via your own Supabase project (free tier) for multi-device access",
     "",
     "## Features",
     "",
-    "13 feature tabs:",
+    "Dashboard tabs:",
     "",
     ...table(["Tab", "What it does"], FEATURE_TABS),
     "",

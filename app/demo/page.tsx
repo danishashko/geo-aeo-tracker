@@ -1,8 +1,8 @@
 import { SovereignDashboard } from "@/components/sovereign-dashboard";
 
 export const metadata = {
-  title: "GEO/AEO Tracker — Demo",
-  description: "Read-only demo of the GEO/AEO Tracker. Explore AI visibility tracking, competitor battlecards, citation analysis, and more.",
+  title: "Free Prompt Tracker Demo | GEO/AEO Tracker",
+  description: "Explore 107 sample answers. See which AI engines mention a brand, compare citations and track competitors. Try the demo without an API key.",
 };
 
 export default function DemoPage() {

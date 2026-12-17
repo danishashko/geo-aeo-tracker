@@ -1,3 +1,9 @@
+import { writeFileSync, mkdtempSync, unlinkSync, rmdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { PendingSnapshot } from "../../lib/server/visibility";
+import { historyExport } from "../../lib/analytics";
+import { DEMO_STATE } from "../../lib/demo-data";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { run, EXIT, type CliDeps } from "./run";
@@ -80,13 +86,17 @@ function harness(over: Partial<CliDeps> = {}) {
   return { deps, out, err, calls, text: () => out.join("\n") };
 }
 
-test("cli: engines --json lists the 4 engines and retired ones", async () => {
+test("cli: engines --json separates eligible, skipped and retired engines", async () => {
   const h = harness();
   assert.equal(await run(["engines", "--json"], h.deps), EXIT.ok);
   const data = JSON.parse(h.text());
   assert.deepEqual(
     data.engines.map((e: { id: string }) => e.id),
-    ["chatgpt", "perplexity", "gemini", "google_ai"],
+    ["chatgpt", "gemini", "google_ai"],
+  );
+  assert.deepEqual(
+    data.skipped.map((r: { id: string }) => r.id),
+    ["perplexity"],
   );
   assert.deepEqual(
     data.retired.map((r: { id: string }) => r.id),
@@ -94,7 +104,7 @@ test("cli: engines --json lists the 4 engines and retired ones", async () => {
   );
 });
 
-test("cli: check scores every engine and prints a summary", async () => {
+test("cli: check scores eligible engines and prints a summary", async () => {
   const h = harness();
   const code = await run(
     [
@@ -112,12 +122,7 @@ test("cli: check scores every engine and prints a summary", async () => {
     h.deps,
   );
   assert.equal(code, EXIT.ok);
-  assert.deepEqual(h.calls.scrape.sort(), [
-    "chatgpt",
-    "gemini",
-    "google_ai",
-    "perplexity",
-  ]);
+  assert.deepEqual(h.calls.scrape.sort(), ["chatgpt", "gemini", "google_ai"]);
   assert.match(h.text(), /"best scraping api"/);
   assert.match(
     h.text(),
@@ -125,9 +130,10 @@ test("cli: check scores every engine and prints a summary", async () => {
   );
   assert.match(
     h.text(),
-    /Average visibility: \d+ {2}\(4 of 4 engines answered\)/,
+    /Average visibility: \d+ {2}\(3 of 3 engines answered\)/,
   );
-  assert.equal(h.err.length, 4); // one progress line per engine, on stderr
+  assert.match(h.text(), /Perplexity +SKIPPED/);
+  assert.equal(h.err.length, 3); // one progress line per engine, on stderr
 });
 
 test("cli: check --json returns full answers and parses", async () => {
@@ -299,7 +305,18 @@ test("cli: help --json describes every command for agents", async () => {
   const d = JSON.parse(h.text());
   assert.deepEqual(
     d.commands.map((c: { name: string }) => c.name),
-    ["check", "audit", "serp", "skill", "engines"],
+    [
+      "check",
+      "resume",
+      "report",
+      "changes",
+      "answers",
+      "gaps",
+      "audit",
+      "serp",
+      "skill",
+      "engines",
+    ],
   );
   const check = d.commands[0];
   assert.equal(check.needsBrightDataKey, true);
@@ -366,6 +383,15 @@ test("cli: with --json, errors are one JSON document on stdout", async () => {
 test("cli: every flag in the spec is parsed", async () => {
   const { COMMANDS } = await import("./spec");
   const known = [
+    "dry-run",
+    "demo",
+    "file",
+    "from",
+    "mixed",
+    "drops",
+    "gains",
+    "evidence",
+    "token",
     "brand",
     "alias",
     "competitor",
@@ -402,4 +428,159 @@ test("cli: skill prints SKILL.md, --install and --dir write it", async () => {
     await run(["skill", "--brand", "x"], harness().deps),
     EXIT.usage,
   );
+});
+
+test("cli: --dry-run gives the exact same country plan as engines and makes no requests", async () => {
+  const h = harness({ env: {} });
+  assert.equal(
+    await run(["engines", "--country", "hk", "--json"], h.deps),
+    EXIT.ok,
+  );
+  const plan = JSON.parse(h.text());
+  assert.equal(plan.country, "HK");
+  assert.deepEqual(
+    plan.engines.map((e: { id: string }) => e.id),
+    ["gemini", "google_ai"],
+  );
+  h.out.length = 0;
+  const args = [
+    "check",
+    "best crm",
+    "--brand",
+    "Acme",
+    "--country",
+    "hk",
+    "--json",
+  ];
+  assert.equal(await run([...args, "--dry-run"], h.deps), EXIT.ok);
+  const data = JSON.parse(h.text());
+  assert.deepEqual(data.engines, plan.engines);
+  assert.deepEqual(data.skipped, plan.skipped);
+  assert.equal(data.requestsSent, 0);
+  assert.equal(data.plannedRequests, 2);
+  assert.equal(h.calls.scrape.length, 0);
+  h.out.length = 0;
+  assert.equal(
+    await run([...args, "--dry-run", "--engine", "perplexity"], h.deps),
+    EXIT.ok,
+  );
+  assert.equal(JSON.parse(h.text()).plannedRequests, 0);
+  const live = harness();
+  await run(args, live.deps);
+  assert.deepEqual(live.calls.scrape, ["gemini", "google_ai"]);
+});
+
+test("cli: pending answers yield a token and resume only checks the specified job", async () => {
+  const calls: string[] = [];
+  const h = harness({
+    scrape: async ({ resumeToken, provider, country }) => {
+      calls.push([provider, country, resumeToken || "new"].join("/"));
+      if (!resumeToken) throw new PendingSnapshot("fake-job");
+      return { answer: ANSWER, sources: [], cached: false };
+    },
+  });
+  const args = [
+    "Best tools?",
+    "--brand",
+    "Acme",
+    "--country",
+    "ca",
+    "--engine",
+    "gemini",
+    "--json",
+  ];
+  assert.equal(await run(["check", ...args], h.deps), EXIT.failed);
+  const report = JSON.parse(h.text());
+  assert.equal(report.results[0].status, "pending");
+  assert.equal(report.summary.enginesPending, 1);
+  assert.equal(report.summary.averageVisibility, null);
+  h.out.length = 0;
+  assert.equal(
+    await run(
+      ["resume", ...args, "--token", report.results[0].resumeToken],
+      h.deps,
+    ),
+    EXIT.ok,
+  );
+  assert.equal(JSON.parse(h.text()).results[0].status, "ok");
+  assert.deepEqual(calls, ["gemini/CA/new", "gemini/CA/fake-job"]);
+});
+
+test("cli: reject missing, conflicting and malformed options without contacting an engine", async () => {
+  for (const args of [
+    ["resume", "best crm", "--brand", "Acme", "--engine", "gemini"],
+    [
+      "resume",
+      "best crm",
+      "--brand",
+      "Acme",
+      "--engine",
+      "gemini,chatgpt",
+      "--token",
+      "x",
+    ],
+    ["check", "best crm", "--brand", "Acme", "--engine", ","],
+    ["engines", "--country", "USA"],
+    ["report"],
+    ["report", "--file", "data.json", "--demo"],
+    ["changes", "--demo", "--drops", "--gains"],
+    ["changes", "--demo", "--evidence", "0"],
+    ["answers", "--demo", "--from", "2026-02-30"],
+    ["answers", "--demo", "--engine", "abc"],
+    ["gaps", "--demo", "--limit", "4"],
+  ]) {
+    const h = harness();
+    assert.equal(await run(args, h.deps), EXIT.usage, args.join(" "));
+    assert.equal(h.calls.scrape.length, 0);
+  }
+});
+
+test("cli: read a JSON export, include historical Copilot, reject corrupted files", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "geo-history-"));
+  const file = join(dir, "history.json");
+  t.after(() => {
+    unlinkSync(file);
+    rmdirSync(dir);
+  });
+  const original = DEMO_STATE.runs[0];
+  const legacy = { ...original, provider: "copilot" as const };
+  writeFileSync(
+    file,
+    JSON.stringify(historyExport("Brand", [original, legacy])),
+  );
+  const h = harness({ env: {} });
+  const args = ["answers", "--file", file, "--engine", "copilot", "--json"];
+  assert.equal(await run(args, h.deps), EXIT.ok);
+  const data = JSON.parse(h.text());
+  assert.equal(data.demo, false);
+  assert.equal(data.brand, "Brand");
+  assert.deepEqual(data.results, [legacy]);
+  for (const text of ['{"brand":"X","runs":[{}]}', "{"]) {
+    h.out.length = 0;
+    writeFileSync(file, text);
+    assert.equal(await run(args, h.deps), EXIT.failed);
+    assert.match(JSON.parse(h.text()).error.message, /Invalid/);
+  }
+});
+
+test("cli: bundled history never sends data and supports the dashboard filters", async () => {
+  const h = harness({ env: {} });
+  const read = async (...args: string[]) => {
+    h.out.length = 0;
+    assert.equal(await run([...args, "--demo", "--json"], h.deps), EXIT.ok);
+    return JSON.parse(h.text());
+  };
+  assert.equal((await read("report")).results.visibility, 57);
+  assert.equal((await read("gaps")).results.length, 4);
+  assert.equal((await read("answers", "--engine", "perplexity")).answers, 26);
+  assert.equal(
+    (await read("changes", "--evidence", "1")).results[0].delta,
+    -70,
+  );
+  assert.equal(
+    (await read("changes", "--mixed", "--gains")).results[0].delta,
+    90,
+  );
+  assert.equal((await read("report", "--from", "2026-02-14")).answers, 13);
+  assert.equal(h.calls.scrape.length, 0);
 });

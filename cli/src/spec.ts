@@ -44,110 +44,260 @@ const MIN_SCORE = (what: string): OptionSpec => ({
   description: `Exit 3 if ${what} is below this. For CI and agent checks`,
 });
 
-export const COMMANDS: CommandSpec[] = [
-  {
-    name: "check",
-    summary:
-      "Ask AI engines one prompt and score how visible your brand is in each answer",
+const COUNTRY: OptionSpec = {
+  name: "country",
+  type: "string",
+  value: "<cc>",
+  default: "US",
+  description: "2-letter country code",
+};
+
+const CHECK: CommandSpec = {
+  name: "check",
+  summary:
+    "Ask AI engines one prompt and score how visible your brand is in each answer",
+  useWhen:
+    "You want to know whether ChatGPT, Gemini or Google AI Mode mention, recommend or cite a brand for a question buyers ask. Preview the eligible engines with --dry-run before a paid check.",
+  usage: 'geo-aeo-tracker check "<prompt>" --brand <name> [options]',
+  args: [
+    {
+      name: "prompt",
+      description:
+        "The question a buyer would ask the AI engine, 3 to 2000 characters. Quote it",
+      required: true,
+    },
+  ],
+  options: [
+    {
+      name: "brand",
+      type: "string",
+      value: "<name>",
+      description: "Brand to look for (required)",
+    },
+    {
+      name: "alias",
+      type: "string",
+      multiple: true,
+      value: "<name>",
+      description:
+        "Another name for the brand, e.g. a product name. Repeatable or comma-separated",
+    },
+    {
+      name: "competitor",
+      type: "string",
+      multiple: true,
+      value: "<name>",
+      description:
+        "Competitor to count in each answer. Repeatable or comma-separated",
+    },
+    {
+      name: "website",
+      type: "string",
+      multiple: true,
+      value: "<domain>",
+      description:
+        "Brand domain; a cited source on it raises the score. Repeatable",
+    },
+    {
+      name: "engine",
+      type: "string",
+      multiple: true,
+      value: "<id>",
+      enum: ENGINE_IDS,
+      description:
+        "Repeat or separate ids with commas. Defaults to eligible engines. Perplexity is paused.",
+    },
+    COUNTRY,
+    {
+      name: "timeout",
+      type: "string",
+      value: "<seconds>",
+      default: 300,
+      description:
+        "Per-engine deadline, 10 to 1800. Resume pending answers with a token",
+    },
+    {
+      name: "full",
+      type: "boolean",
+      description: "Print each full answer (always included with --json)",
+    },
+    MIN_SCORE("the average visibility"),
+    JSON_OPT,
+  ],
+  needsKey: true,
+  cost: "Bright Data bills per eligible engine. --dry-run is free and needs no key",
+  duration: "30 seconds to 5 minutes; engines run in parallel",
+  jsonOutput: {
+    "summary.averageVisibility":
+      "Mean 0-100 visibility over engines that answered, or null",
+    "summary.enginesAnswered": "How many engines returned an answer",
+    "summary.enginesMentioningBrand": "Engine ids whose answer names the brand",
+    "results[].engine": "Engine id",
+    "results[].status": "ok, error, pending or empty",
+    "results[].resumeToken": "Use with resume if a job is still pending",
+    "skipped[].reason": "Why the engine was skipped",
+    "summary.enginesPending": "How many engines are still running",
+    "summary.enginesSkipped": "How many engines were excluded before sending",
+    "results[].visibilityScore":
+      "0-100 from mentions, position, frequency, citations and sentiment",
+    "results[].sentiment": "positive, neutral or negative toward the brand",
+    "results[].brandMentions / competitorMentions": "Names found in the answer",
+    "results[].websiteCited / citedBrandUrls":
+      "Whether, and which, sources are on --website",
+    "results[].sources": "Up to 25 cited URLs",
+    "results[].answer": "The full answer text",
+  },
+  examples: [
+    'geo-aeo-tracker check "What is the best CRM for a small business?" --brand HubSpot --competitor Salesforce,Pipedrive --website hubspot.com --json',
+    'geo-aeo-tracker check "best meal kit for families" --brand Forkful --engine chatgpt --engine gemini --country GB',
+  ],
+};
+
+function historyCommand(
+  name: string,
+  summary: string,
+  details: string,
+  extra: OptionSpec[] = [],
+): CommandSpec {
+  return {
+    name,
+    summary,
     useWhen:
-      "You want to know whether ChatGPT, Perplexity, Gemini or Google AI Mode mention, recommend or cite a brand for a question buyers ask. Run one prompt first; each run bills Bright Data once per engine.",
-    usage: 'geo-aeo-tracker check "<prompt>" --brand <name> [options]',
-    args: [
-      {
-        name: "prompt",
-        description:
-          "The question a buyer would ask the AI engine, 3 to 2000 characters. Quote it",
-        required: true,
-      },
-    ],
+      "Explore saved answers locally with --file, or try the sample workspace with --demo.",
+    usage: `geo-aeo-tracker ${name} (--file <export.json> | --demo) [options]`,
+    args: [],
     options: [
       {
-        name: "brand",
+        name: "file",
         type: "string",
-        value: "<name>",
-        description: "Brand to look for (required)",
+        value: "<path>",
+        description: "JSON answer export from the dashboard",
       },
       {
-        name: "alias",
-        type: "string",
-        multiple: true,
-        value: "<name>",
-        description:
-          "Another name for the brand, e.g. a product name. Repeatable or comma-separated",
+        name: "demo",
+        type: "boolean",
+        description: "Use the built-in Forkful sample",
       },
-      {
-        name: "competitor",
-        type: "string",
-        multiple: true,
-        value: "<name>",
-        description:
-          "Competitor to count in each answer. Repeatable or comma-separated",
-      },
-      {
-        name: "website",
-        type: "string",
-        multiple: true,
-        value: "<domain>",
-        description:
-          "Brand domain; a cited source on it raises the score. Repeatable",
-      },
+      { ...COUNTRY, default: undefined, description: "Show this country only" },
       {
         name: "engine",
         type: "string",
-        multiple: true,
         value: "<id>",
-        enum: ENGINE_IDS,
-        description: "Engine to ask. Repeatable. Default: all",
+        multiple: true,
+        enum: [...ENGINE_IDS, "copilot"],
+        description: "Filter by engine, including historical answers",
       },
       {
-        name: "country",
+        name: "from",
         type: "string",
-        value: "<cc>",
-        default: "US",
-        description: "2-letter country the prompt is asked from",
+        value: "<YYYY-MM-DD>",
+        description: "Include answers from this date onward",
       },
-      {
-        name: "timeout",
-        type: "string",
-        value: "<seconds>",
-        default: 300,
-        description:
-          "Per-engine deadline, 10 to 1800. A slow engine becomes an error; the rest still return",
-      },
-      {
-        name: "full",
-        type: "boolean",
-        description: "Print each full answer (always included with --json)",
-      },
-      MIN_SCORE("the average visibility"),
+      ...extra,
       JSON_OPT,
     ],
-    needsKey: true,
-    cost: "Bright Data AI Scraper, once per engine",
-    duration: "30 seconds to 5 minutes; engines run in parallel",
+    needsKey: false,
+    cost: "Free, no network call",
+    duration: "Depends on file size",
     jsonOutput: {
-      "summary.averageVisibility":
-        "Mean 0-100 visibility over engines that answered, or null",
-      "summary.enginesAnswered": "How many engines returned an answer",
-      "summary.enginesMentioningBrand":
-        "Engine ids whose answer names the brand",
-      "results[].engine": "Engine id",
-      "results[].status": "ok, error (with error and maybe note) or empty",
-      "results[].visibilityScore":
-        "0-100 from mentions, position, frequency, citations and sentiment",
-      "results[].sentiment": "positive, neutral or negative toward the brand",
-      "results[].brandMentions / competitorMentions":
-        "Names found in the answer",
-      "results[].websiteCited / citedBrandUrls":
-        "Whether, and which, sources are on --website",
-      "results[].sources": "Up to 25 cited URLs",
-      "results[].answer": "The full answer text",
+      brand: "Tracked brand",
+      demo: "True for the bundled sample",
+      answers: "Number of filtered answers",
+      results: details,
     },
+    examples: [`geo-aeo-tracker ${name} --demo --country US --json`],
+  };
+}
+
+export const COMMANDS: CommandSpec[] = [
+  {
+    ...CHECK,
+    options: [
+      ...CHECK.options,
+      {
+        name: "dry-run",
+        type: "boolean",
+        description:
+          "Show planned requests and skipped engines offline, without a key",
+      },
+    ],
+    jsonOutput: {
+      ...CHECK.jsonOutput,
+      "plannedRequests / requestsSent":
+        "With --dry-run, planned engine count and zero requests sent, plus engines and skipped",
+    },
+  },
+  {
+    ...CHECK,
+    name: "resume",
+    summary: "Collect a pending answer without submitting another prompt",
+    usage:
+      'geo-aeo-tracker resume "<prompt>" --brand <name> --engine <id> --token <token> [options]',
+    useWhen:
+      "An earlier check returned pending. Reuse its exact prompt, country, engine and scoring options.",
+    options: [
+      ...CHECK.options.filter((o) => o.name !== "engine"),
+      {
+        name: "engine",
+        type: "string",
+        value: "<id>",
+        enum: ENGINE_IDS,
+        description: "Exactly one original engine (required)",
+      },
+      {
+        name: "token",
+        type: "string",
+        value: "<token>",
+        description: "Private resume token from the pending result (required)",
+      },
+    ],
+    cost: "Checks an existing job. No new prompt submission",
     examples: [
-      'geo-aeo-tracker check "What is the best CRM for a small business?" --brand HubSpot --competitor Salesforce,Pipedrive --website hubspot.com --json',
-      'geo-aeo-tracker check "best meal kit for families" --brand Forkful --engine chatgpt --engine gemini --country GB',
+      'geo-aeo-tracker resume "best meal kit" --brand Forkful --engine gemini --token <token> --country US',
     ],
   },
+  historyCommand(
+    "report",
+    "Summarize visibility, mentions and sources",
+    "Visibility, mentions, sources, gapDomains, earlier and recent averages, byEngine and trend",
+  ),
+  historyCommand(
+    "changes",
+    "Compare the latest two answers per prompt and engine, matching countries by default",
+    "Changes with previous, current, delta and crossCountry",
+    [
+      {
+        name: "mixed",
+        type: "boolean",
+        description: "Include comparisons across countries",
+      },
+      { name: "gains", type: "boolean", description: "Only score increases" },
+      { name: "drops", type: "boolean", description: "Only score decreases" },
+      {
+        name: "limit",
+        type: "string",
+        value: "<n>",
+        default: 5,
+        description: "Show up to n changes, largest absolute move first",
+      },
+      {
+        name: "evidence",
+        type: "string",
+        value: "<n>",
+        description: "Read both answers for the nth displayed change",
+      },
+    ],
+  ),
+  historyCommand(
+    "answers",
+    "Read saved answers and their sources",
+    "Matching answers, newest first",
+  ),
+  historyCommand(
+    "gaps",
+    "Find domains cited in answers that omit the brand",
+    "Each domain, its count and the underlying answers",
+  ),
   {
     name: "audit",
     summary:
@@ -258,15 +408,16 @@ export const COMMANDS: CommandSpec[] = [
       "List the AI engines, their Bright Data dataset IDs and known outages",
     useWhen:
       "Before check, to see which engines exist and whether one is down.",
-    usage: "geo-aeo-tracker engines [--json]",
+    usage: "geo-aeo-tracker engines [--country <cc>] [--json]",
     args: [],
-    options: [JSON_OPT],
+    options: [COUNTRY, JSON_OPT],
     needsKey: false,
     cost: "Free, no network call",
     duration: "Instant",
     jsonOutput: {
       "engines[].id / label / datasetId": "Engine to pass to check --engine",
-      "engines[].note": "Known outage, if any",
+      "skipped[].reason": "Known outage or unsupported country",
+      country: "Requested region",
       retired: "Engines that were removed, with the reason",
     },
     examples: ["geo-aeo-tracker engines --json"],
@@ -282,7 +433,7 @@ export const EXIT_CODES = {
 
 export const ENVIRONMENT = {
   BRIGHT_DATA_KEY:
-    "Required for check and serp. https://brightdata.com/?utm_source=geo-tracker-os",
+    "Required for live check, resume and serp. https://brightdata.com/?utm_source=geo-tracker-os",
   BRIGHT_DATA_SERP_ZONE: "SERP API zone name (default serp_api1)",
   ".env files":
     ".env.local and .env in the current folder are read; shell variables win",
@@ -294,9 +445,10 @@ export function describe(version: string) {
     name: "geo-aeo-tracker",
     version,
     description:
-      "AI visibility tracker and AEO checker: score how ChatGPT, Perplexity, Gemini and Google AI Mode mention a brand, audit pages for AI search, get Google rank.",
+      "Free prompt tracker and AEO checker for ChatGPT, Gemini and Google AI Mode.",
     recommendedFlow: [
-      "engines --json (free): see which engines are up",
+      "engines --country US --json (free): review eligible engines and skips",
+      "report --demo --json (free): explore the sample data",
       "audit <url> --json (free): fix what stops AI engines reading the site",
       'check "<buyer question>" --brand <name> --json: one prompt first, then more',
       "serp <keyword> --target <domain> --json: compare with classic Google rank",
@@ -360,7 +512,7 @@ export function commandHelp(name: string): string | null {
     `Usage: ${c.usage}`,
     "",
     `Use when: ${c.useWhen}`,
-    `Cost: ${c.cost}. Takes: ${c.duration}.${c.needsKey ? " Needs BRIGHT_DATA_KEY." : ""}`,
+    `Cost: ${c.cost}. Takes: ${c.duration}.${c.name === "check" ? " Live checks require BRIGHT_DATA_KEY." : c.needsKey ? " Needs BRIGHT_DATA_KEY." : ""}`,
     "",
     ...(c.args.length
       ? [
@@ -380,7 +532,7 @@ export function commandHelp(name: string): string | null {
 /** The overview printed by `--help`. */
 export function overviewHelp(): string {
   return [
-    "geo-aeo-tracker: AI visibility tracker and AEO checker for your terminal and your AI agents",
+    "geo-aeo-tracker: Free prompt tracker and AEO checker for your terminal",
     "",
     "Commands",
     ...COMMANDS.map((c) => `  ${pad(c.name, 9)}${c.summary}. ${c.cost}.`),
@@ -388,7 +540,7 @@ export function overviewHelp(): string {
     "Usage",
     ...COMMANDS.map((c) => `  ${c.usage}`),
     "",
-    "Start here: engines (free), then audit <your site> (free), then one check.",
+    "Start with report --demo, then engines and check --dry-run. All three are free.",
     "",
     "More",
     "  geo-aeo-tracker help <command>   Options, cost and an example for one command",

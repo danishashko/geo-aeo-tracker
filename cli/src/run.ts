@@ -1,4 +1,5 @@
 import { parseArgs } from "node:util";
+import { historyOutput } from "./history";
 import {
   AI_SCRAPER_PROVIDERS,
   type AiScraperProvider,
@@ -41,6 +42,15 @@ const COMMAND_OPTIONS: Record<string, string[]> = Object.fromEntries(
 
 /** The flags in the spec, typed. `spec.test` keeps this in step with COMMANDS. */
 export interface ParsedValues {
+  "dry-run"?: boolean;
+  token?: string;
+  demo?: boolean;
+  file?: string;
+  from?: string;
+  mixed?: boolean;
+  gains?: boolean;
+  drops?: boolean;
+  evidence?: string;
   brand?: string;
   alias?: string[];
   competitor?: string[];
@@ -120,10 +130,17 @@ function printVisibility(
   deps.out(
     `"${summary.prompt}"  brand: ${summary.brand}  country: ${summary.country}\n`,
   );
+  for (const skipped of report.skipped) {
+    deps.out(`${pad(skipped.label, 16)}SKIPPED  ${skipped.reason}`);
+  }
   for (const r of results) {
     if (r.status !== "ok") {
       deps.out(`${pad(r.label, 16)}${r.status.toUpperCase()}  ${r.error}`);
-      if (r.note) deps.out(`${pad("", 16)}${r.note}`);
+      if (r.status === "pending") {
+        deps.out(
+          `Use geo-aeo-tracker resume with the original prompt, brand and scoring options. Add --country ${summary.country} --engine ${r.engine} --token ${r.resumeToken}`,
+        );
+      }
       continue;
     }
     const mentioned =
@@ -216,34 +233,76 @@ async function dispatch(argv: string[], deps: CliDeps): Promise<number> {
   }
   const minScore = toInt("min-score", o["min-score"], 0, 100);
 
+  if (o.country !== undefined) {
+    if (!/^[A-Za-z]{2}$/.test(o.country))
+      throw new UsageError("--country must be a 2-letter code, e.g. US or GB");
+    o.country = o.country.toUpperCase();
+  }
+  const engines = list(o.engine);
+  if (o.engine?.some((value) => value.split(",").some((id) => !id.trim()))) {
+    throw new UsageError("--engine needs a nonempty engine id");
+  }
   switch (command) {
+    case "report":
+    case "answers":
+    case "changes":
+    case "gaps": {
+      if (rest.length)
+        throw new UsageError(`${command} takes no positional arguments`);
+      if (Boolean(o.demo) === Boolean(o.file) || o.file === "")
+        throw new UsageError("Choose either --demo or --file <export.json>");
+      if (
+        o.from !== undefined &&
+        (!/^\d{4}-\d{2}-\d{2}$/.test(o.from) ||
+          !Number.isFinite(Date.parse(o.from)) ||
+          new Date(o.from).toISOString().slice(0, 10) !== o.from)
+      ) {
+        throw new UsageError("--from needs a valid date in YYYY-MM-DD format");
+      }
+      const allowed = [...AI_SCRAPER_PROVIDERS, "copilot"];
+      const unknown = engines.find((e) => !allowed.includes(e));
+      if (unknown)
+        throw new UsageError(
+          `Unknown engine ${unknown}. Use ${allowed.join(", ")}`,
+        );
+      if (o.gains && o.drops)
+        throw new UsageError("Choose either --gains or --drops");
+      const limit = toInt("limit", o.limit, 1, 10000) ?? 5;
+      const evidence = toInt("evidence", o.evidence, 1, limit);
+      deps.out(historyOutput(command, o, engines, limit, evidence));
+      return EXIT.ok;
+    }
     case "engines": {
       if (rest.length) throw new UsageError("engines takes no arguments");
-      const data = listEngines(deps.datasetId);
+      const data = listEngines(deps.datasetId, o.country);
       if (o.json) {
         deps.out(JSON.stringify(data, null, 2));
         return EXIT.ok;
       }
+      deps.out(`${data.country}  /  ${data.engines.length} eligible engines`);
       for (const e of data.engines) {
         deps.out(
           `${pad(e.id, 12)}${pad(e.label, 16)}${e.datasetId}${e.note ? `\n${pad("", 12)}${e.note}` : ""}`,
         );
       }
+      for (const e of data.skipped)
+        deps.out(`${pad(e.id, 12)}SKIPPED  ${e.reason}`);
       deps.out("\nRetired:");
       for (const r of data.retired) deps.out(`${pad(r.id, 12)}${r.reason}`);
       deps.out(`\nOutages: ${data.outages}`);
       return EXIT.ok;
     }
 
+    case "resume":
     case "check": {
       const prompt = rest.join(" ").trim();
       if (prompt.length < 3 || prompt.length > 2000) {
         throw new UsageError(
-          'check needs a prompt of 3 to 2000 characters, e.g. check "best crm for startups" --brand Acme',
+          `${command} needs a prompt of 3 to 2000 characters`,
         );
       }
-      if (!o.brand?.trim()) throw new UsageError("check needs --brand <name>");
-      const engines = list(o.engine);
+      if (!o.brand?.trim())
+        throw new UsageError(`${command} needs --brand <name>`);
       const bad = engines.filter(
         (e) => !(AI_SCRAPER_PROVIDERS as readonly string[]).includes(e),
       );
@@ -252,12 +311,36 @@ async function dispatch(argv: string[], deps: CliDeps): Promise<number> {
           `Unknown engine ${bad.join(", ")}. Use ${AI_SCRAPER_PROVIDERS.join(", ")}`,
         );
       }
-      if (o.country !== undefined && !/^[A-Za-z]{2}$/.test(o.country)) {
+      const timeoutS = toInt("timeout", o.timeout, 10, 1800) ?? 300;
+      const requested = engines.length
+        ? (engines as AiScraperProvider[])
+        : undefined;
+      if (command === "resume" && (!o.token?.trim() || engines.length !== 1)) {
         throw new UsageError(
-          "--country must be a 2-letter code, e.g. US or GB",
+          "resume requires --token and exactly one --engine",
         );
       }
-      const timeoutS = toInt("timeout", o.timeout, 10, 1800) ?? 300;
+      if (o["dry-run"]) {
+        const plan = listEngines(deps.datasetId, o.country, requested);
+        const data = {
+          ...plan,
+          brand: o.brand.trim(),
+          prompt,
+          dryRun: true,
+          plannedRequests: plan.engines.length,
+          requestsSent: 0,
+        };
+        if (o.json) deps.out(JSON.stringify(data, null, 2));
+        else {
+          deps.out(
+            `${plan.country}  /  ${data.plannedRequests} planned requests  /  0 requests sent`,
+          );
+          for (const e of plan.engines) deps.out(`${pad(e.id, 12)}${e.label}`);
+          for (const e of plan.skipped)
+            deps.out(`${pad(e.id, 12)}SKIPPED  ${e.reason}`);
+        }
+        return EXIT.ok;
+      }
       requireKey(deps);
 
       const report = await checkVisibility(
@@ -267,10 +350,9 @@ async function dispatch(argv: string[], deps: CliDeps): Promise<number> {
           aliases: list(o.alias),
           competitors: list(o.competitor),
           websites: list(o.website),
-          engines: engines.length
-            ? (engines as AiScraperProvider[])
-            : undefined,
-          country: o.country?.toUpperCase(),
+          engines: requested,
+          country: o.country,
+          resumeToken: o.token?.trim(),
           includeAnswer: o.full || o.json,
         },
         {

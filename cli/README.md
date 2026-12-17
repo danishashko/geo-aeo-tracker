@@ -1,26 +1,46 @@
-# geo-aeo-tracker
+# GEO/AEO Tracker CLI
 
-[![npm version](https://img.shields.io/npm/v/geo-aeo-tracker?color=cb3837&logo=npm)](https://www.npmjs.com/package/geo-aeo-tracker)
-[![node](https://img.shields.io/node/v/geo-aeo-tracker?color=339933&logo=nodedotjs&logoColor=white)](https://nodejs.org)
-[![dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)](https://www.npmjs.com/package/geo-aeo-tracker?activeTab=dependencies)
-[![AI engines](https://img.shields.io/badge/AI%20engines-ChatGPT%20%C2%B7%20Perplexity%20%C2%B7%20Gemini%20%C2%B7%20AI%20Mode-7c3aed)](#track-your-brand-in-ai-answers)
-[![agent ready](https://img.shields.io/badge/agent%20ready-Agent%20Skill%20%2B%20llms.txt-0ea5e9)](#for-ai-agents)
-[![license](https://img.shields.io/npm/l/geo-aeo-tracker?color=blue)](https://github.com/danishashko/geo-aeo-tracker/blob/main/LICENSE)
-[![GitHub stars](https://img.shields.io/github/stars/danishashko/geo-aeo-tracker?style=social)](https://github.com/danishashko/geo-aeo-tracker)
+A free prompt tracker for the terminal. Check whether ChatGPT, Gemini and Google AI Mode mention your brand, link to your site or recommend a competitor.
 
-AI visibility tracker and AEO checker for your terminal. Check how ChatGPT, Perplexity, Gemini and Google AI Mode mention your brand, run a GEO/AEO audit on any page, and get your Google rank.
+[Dashboard](https://github.com/danishashko/geo-aeo-tracker) · [Live demo](https://geo-aeo-tracker-wine.vercel.app) · [MIT license](https://github.com/danishashko/geo-aeo-tracker/blob/main/LICENSE)
 
-This is the CLI of [GEO/AEO Tracker](https://github.com/danishashko/geo-aeo-tracker), the open-source, self-hosted AI visibility dashboard. It runs on your own [Bright Data](https://brightdata.com/?utm_source=geo-tracker-os) key; the audit needs no key.
+## Try it without a key
 
 ```bash
-export BRIGHT_DATA_KEY=your_key
+npx geo-aeo-tracker report --demo
+npx geo-aeo-tracker changes --demo --evidence 1
+npx geo-aeo-tracker engines --country US
+npx geo-aeo-tracker check "Best meal kits?" --brand Forkful --dry-run
+npx geo-aeo-tracker audit https://example.com
 ```
+
+The CLI and page audit are free. Live prompt checks use your [Bright Data](https://brightdata.com/?utm_source=geo-tracker-os) account and may incur charges for each engine. Set `BRIGHT_DATA_KEY` in your environment before running a check.
+
+## Compare saved answers
+
+In the demo, ChatGPT’s US score for one meal kit prompt drops from 89 to 19. Run `changes --demo --evidence 1` to read both answers and their source links.
+
+Select **Export** then **JSON for CLI** on the dashboard. Replace `answers.json` below with the path to your download. These commands run locally without a key. Keep the file private if your prompts contain sensitive details.
+
+```bash
+npx geo-aeo-tracker report --file answers.json
+npx geo-aeo-tracker changes --file answers.json --drops --limit 10
+npx geo-aeo-tracker answers --file answers.json --engine gemini --country US --from 2026-02-01 --json
+npx geo-aeo-tracker gaps --file answers.json
+```
+
+- `report` shows average visibility, mentions, sources and trends by engine.
+- `changes` compares the latest two answers per prompt and engine in the selected history. It hides pairs from different countries unless you add `--mixed`. Choose `--country GB` to compare only British answers. Add `--gains` or `--drops` to filter the five largest changes.
+- `answers` prints full responses and source URLs, newest first.
+- `gaps` counts each domain once per answer that omitted your brand.
 
 ## Track your brand in AI answers
 
 ```bash
-npx geo-aeo-tracker check "What is the best CRM for a small business?" --brand HubSpot --competitor Salesforce,Pipedrive,Zoho --website hubspot.com
+npx geo-aeo-tracker check "What is the best CRM for a small business?" --brand HubSpot --competitor Salesforce,Pipedrive,Zoho --website hubspot.com --engine chatgpt,gemini,google_ai
 ```
+
+The CLI skips unavailable engines and unsupported countries before sending a prompt. Use `engines --country US` to check eligibility. The [Bright Data outage](https://docs.brightdata.com/release-notes) affects new Perplexity checks. You can still read saved answers with `answers --engine perplexity --file answers.json`.
 
 A real run (11 Nov 2026, Perplexity left out during a Bright Data outage):
 
@@ -40,11 +60,22 @@ Each engine gets a visibility score from 0 to 100 (mentions, position and whethe
 | `--alias <name>` | Another name for the brand, repeatable |
 | `--competitor <name>` | Competitor to count, repeatable or comma-separated |
 | `--website <domain>` | Your domain; a cited source on it adds to the score |
-| `--engine <id>` | `chatgpt`, `perplexity`, `gemini` or `google_ai`, repeatable. Default all |
+| `--engine <id>` | `chatgpt`, `gemini` or `google_ai`, repeatable. Defaults to all eligible engines |
 | `--country <cc>` | 2-letter country to ask from. Default US |
+| `--dry-run` | Preview request count and skip reasons offline, without a key |
 | `--timeout <seconds>` | Per-engine deadline. Default 300 |
 | `--full` | Print each full answer |
 | `--min-score <n>` | Exit 3 if the average visibility is below `n` |
+
+## Collect a late answer
+
+A check can return `pending` when Bright Data is still collecting an answer. Save `results[].resumeToken` privately. Run `resume` with the same prompt, country, engine, brand and scoring options to check the existing job. Replace `TOKEN` with the token for that engine.
+
+```bash
+npx geo-aeo-tracker resume "Best meal kits?" --brand Forkful --engine gemini --country US --token TOKEN --json
+```
+
+Only completed answers count toward average visibility. If every engine is pending or failed, the command exits with code 1. Read `results` before retrying. Running `check` again can start another paid request.
 
 ## GEO/AEO audit (free)
 
@@ -84,8 +115,6 @@ BRIGHT_DATA_KEY is already in my environment. Report the average visibility, the
 engines that miss us, the competitors they name instead, and the top 3 fixes.
 ```
 
-What makes it agent-friendly:
-
 - `help --json` describes every command: when to use it, flags, defaults, cost, duration, the JSON output fields and the exit codes.
 - With `--json`, stdout is always one JSON document, errors included: `{"error":{"type":"usage","message":"...","exitCode":2}}`. Progress goes to stderr.
 - It never prompts. Exit code 2 means bad input or a missing key, so nothing was billed.
@@ -95,7 +124,7 @@ What makes it agent-friendly:
 ## Setup
 
 - Node.js 20.12 or newer.
-- `BRIGHT_DATA_KEY` for `check` and `serp`. `BRIGHT_DATA_SERP_ZONE` names your SERP API zone (default `serp_api1`).
+- `BRIGHT_DATA_KEY` for live `check`, `resume` and `serp`. `BRIGHT_DATA_SERP_ZONE` names your SERP API zone (default `serp_api1`).
 - `.env.local` and `.env` in the current folder are read if present. Variables already set in your shell win.
 
 `npx geo-aeo-tracker engines` lists the engines, their Bright Data dataset IDs and known outages.

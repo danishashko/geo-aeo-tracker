@@ -1,7 +1,7 @@
 {
   "name": "geo-aeo-tracker",
-  "version": "1.9.1",
-  "description": "AI visibility tracker and AEO checker CLI. Check how ChatGPT, Perplexity, Gemini and Google AI Mode mention your brand, and audit any page for AI search.",
+  "version": "1.10.0",
+  "description": "Free prompt tracker and AEO checker for the terminal. Check brand mentions, competitors and citations in ChatGPT, Gemini and Google AI Mode.",
   "type": "module",
   "bin": {
     "geo-aeo-tracker": "dist/cli.js"
@@ -15,6 +15,9 @@
     "node": ">=20.12"
   },
   "keywords": [
+    "free prompt tracker",
+    "prompt tracking",
+    "brand mentions",
     "ai-visibility",
     "ai-visibility-tracker",
     "aeo",
@@ -26,7 +29,6 @@
     "llm-seo",
     "ai-rank-tracker",
     "chatgpt",
-    "perplexity",
     "gemini",
     "google-ai-mode",
     "brand-monitoring",

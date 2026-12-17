@@ -64,7 +64,7 @@ test("a record with answer_text still resolves", async () => {
     { input: { prompt: "ok prompt here" }, answer_text: "Acme is a solid pick." },
   ]);
   try {
-    const out = await runAiScraper({ provider: "perplexity", prompt: "ok prompt here two" });
+    const out = await runAiScraper({ provider: "google_ai", prompt: "ok prompt here two" });
     assert.equal(out.answer, "Acme is a solid pick.");
   } finally {
     mock.restore();

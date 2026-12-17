@@ -18,7 +18,7 @@ import {
   type ScrapeFn,
 } from "./visibility";
 
-export const MCP_SERVER_VERSION = "1.9.0";
+export const MCP_SERVER_VERSION = "1.10.0";
 export { ENGINE_TIMEOUT_MS };
 
 export interface McpDeps {
@@ -79,10 +79,15 @@ export function createMcpServer(deps: McpDeps): McpServer {
     {
       title: "List AI engines",
       description:
-        "List the AI answer engines this server can query, with their Bright Data dataset IDs and any known outage. Free, makes no API call.",
+        "List eligible engines and their Bright Data dataset IDs for a country, with reasons for skipped engines. Free, makes no API call.",
+      inputSchema: {
+        country: Country.optional().describe(
+          "Two-letter country code, defaults to US",
+        ),
+      },
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async () => json(listEngines(deps.datasetId)),
+    async ({ country }) => json(listEngines(deps.datasetId, country)),
   );
 
   server.registerTool(
@@ -90,7 +95,7 @@ export function createMcpServer(deps: McpDeps): McpServer {
     {
       title: "Check brand visibility in AI answers",
       description:
-        "Ask one prompt to AI engines (ChatGPT, Perplexity, Gemini, Google AI Mode) through Bright Data and score the brand in each answer: visibility 0-100, sentiment, brand and competitor mentions, and whether the brand's website is cited. Engines run in parallel; slow engines take 30-90 seconds. Bills Bright Data once per engine.",
+        "Score brand visibility, sentiment, mentions and citations in eligible ChatGPT, Gemini and Google AI Mode answers. A new check bills Bright Data once per eligible engine. If a result is pending, pass its resumeToken as resume_token with the original prompt, country and single engine to retrieve that job.",
       inputSchema: {
         prompt: z
           .string()
@@ -120,10 +125,18 @@ export function createMcpServer(deps: McpDeps): McpServer {
           .min(1)
           .max(AI_SCRAPER_PROVIDERS.length)
           .optional()
-          .describe("Engines to query. Defaults to all of them"),
+          .describe("Engines to query. Defaults to all eligible engines"),
         country: Country.optional().describe(
           "2-letter country to run the prompt from. Defaults to US",
         ),
+        resume_token: z
+          .string()
+          .min(1)
+          .max(256)
+          .optional()
+          .describe(
+            "Use the pending result’s resumeToken to retrieve one existing job",
+          ),
         include_answer: z
           .boolean()
           .optional()
@@ -134,6 +147,9 @@ export function createMcpServer(deps: McpDeps): McpServer {
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
     async (args, extra) => {
+      if (args.resume_token && args.engines?.length !== 1) {
+        return fail("Select exactly one engine to resume a pending check.");
+      }
       // Progress notifications let a client that sent a progressToken show
       // engines finishing, and reset its request timeout on each one.
       const progressToken = extra._meta?.progressToken;
@@ -146,6 +162,7 @@ export function createMcpServer(deps: McpDeps): McpServer {
           websites: args.websites,
           engines: args.engines,
           country: args.country,
+          resumeToken: args.resume_token,
           includeAnswer: args.include_answer,
         },
         {
@@ -165,7 +182,8 @@ export function createMcpServer(deps: McpDeps): McpServer {
                 }),
         },
       );
-      return report.summary.enginesAnswered === 0
+      return report.summary.enginesAnswered === 0 &&
+        report.summary.enginesPending === 0
         ? { ...json(report), isError: true }
         : json(report);
     },

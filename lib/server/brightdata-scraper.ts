@@ -1,16 +1,18 @@
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  randomBytes,
+} from "node:crypto";
+import { PUBLIC_DATASETS, skipReason } from "../engine-coverage";
 import { z } from "zod";
 import { fetchWithTimeout } from "./http";
 
-const ProviderSchema = z.enum([
-  "chatgpt",
-  "perplexity",
-  "gemini",
-  "google_ai",
-]);
+const ProviderSchema = z.enum(["chatgpt", "perplexity", "gemini", "google_ai"]);
 
 type Provider = z.infer<typeof ProviderSchema>;
 
-/** Engines with a live Bright Data AI scraper, in display order. */
+/** Recognized IDs, including paused engines for backward compatibility. */
 export const AI_SCRAPER_PROVIDERS = ProviderSchema.options;
 export type AiScraperProvider = Provider;
 
@@ -28,17 +30,10 @@ const providerToDatasetEnv: Record<Provider, string> = {
   google_ai: "BRIGHT_DATA_DATASET_GOOGLE_AI",
 };
 
-// Bright Data's public AI-scraper dataset IDs. These are the same for every
-// account, so nobody needs to set a dataset env var just to get started — the
-// env vars stay as an override for anyone on a custom or private dataset.
-// Every ID below is listed in Bright Data's scraper catalog
-// (docs.brightdata.com/scrapers.json) as of 2026-11-10. The Copilot scraper
-// (gd_m7di5jy6s9geokz8w) is no longer in the catalog and was removed.
+// Keep the legacy ID for compatibility. A paused provider is blocked before I/O.
 const providerDefaultDataset: Record<Provider, string> = {
-  chatgpt: "gd_m7aof0k82r803d5bjm",
+  ...PUBLIC_DATASETS,
   perplexity: "gd_m7dhdot1vw9a7gc1n",
-  gemini: "gd_mbz66arm2mf9cu856y",
-  google_ai: "gd_mcswdt6z2elth3zqr2",
 };
 
 const providerBaseUrl: Record<Provider, string> = {
@@ -53,6 +48,10 @@ type ScrapeRequest = {
   prompt: string;
   requireSources?: boolean;
   country?: string;
+  resumeToken?: string;
+  timeoutMs?: number;
+  /** Return to the browser as soon as the upstream job is queued. */
+  deferPending?: boolean;
 };
 
 type NormalizedScrapeResult = {
@@ -60,9 +59,7 @@ type NormalizedScrapeResult = {
   prompt: string;
   answer: string;
   sources: string[];
-  snapshotId?: string;
   cached: boolean;
-  raw: unknown;
   createdAt: string;
 };
 
@@ -78,7 +75,7 @@ export function getDatasetId(provider: Provider) {
 }
 
 function buildCacheKey(input: ScrapeRequest) {
-  return JSON.stringify(input);
+  return JSON.stringify([input.provider, input.prompt, input.country]);
 }
 
 function withAuthHeaders() {
@@ -259,12 +256,13 @@ function normalizeAnswer(rawRecord: Record<string, unknown>) {
   // include_errors=true returns failed items as {input:{prompt}, error,
   // error_code}. Never turn those into an answer.
   if (rawRecord.error || rawRecord.error_code) {
-    const detail = [rawRecord.error_code, rawRecord.error]
-      .filter((v) => typeof v === "string" && v)
-      .join(": ");
-    throw new Error(
-      `Bright Data returned an error record${detail ? ` (${detail})` : ""}`,
-    );
+    const code = rawRecord.error_code;
+    const detail =
+      typeof code === "string" &&
+      ["timeout", "bad_input", "unsupported_country"].includes(code)
+        ? ` (${code})`
+        : "";
+    throw new Error(`Bright Data returned an error record${detail}`);
   }
 
   const answerCandidates = [
@@ -335,142 +333,173 @@ function normalizeAnswer(rawRecord: Record<string, unknown>) {
   throw new Error("Bright Data record has no answer field");
 }
 
-async function monitorUntilReady(snapshotId: string) {
-  const maxAttempts = 60;
-  const BASE_DELAY = 2000;
-  const MAX_DELAY = 10000;
-  let elapsed = 0;
-
-  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-    const monitorRes = await fetchWithTimeout(
-      `https://api.brightdata.com/datasets/v3/progress/${snapshotId}`,
-      {
-        method: "GET",
-        headers: withAuthHeaders(),
-      },
-      20_000,
+export class PendingSnapshot extends Error {
+  constructor(readonly resumeToken: string) {
+    super(
+      "The answer is still pending. Resume this job before starting another check.",
     );
-
-    if (!monitorRes.ok) {
-      throw new Error(`Monitor failed (${monitorRes.status})`);
-    }
-
-    const monitorJson = (await monitorRes.json()) as {
-      status: "starting" | "running" | "ready" | "failed";
-    };
-
-    if (monitorJson.status === "ready") {
-      return;
-    }
-
-    if (monitorJson.status === "failed") {
-      throw new Error("Snapshot failed");
-    }
-
-    // Exponential backoff: 2s → 4s → 8s → 10s (capped)
-    const delay = Math.min(
-      BASE_DELAY * Math.pow(2, Math.floor(attempt / 5)),
-      MAX_DELAY,
-    );
-    elapsed += delay;
-    await new Promise((resolve) => setTimeout(resolve, delay));
   }
+}
 
-  throw new Error(
-    `Timed out after ~${Math.round(elapsed / 1000)}s waiting for snapshot ${snapshotId}`,
+// A token lets the caller read only the original job. Authenticate the prompt,
+// provider and country as associated data and keep the upstream ID private.
+function resumeKey() {
+  const key = getApiKey();
+  if (!key) throw new Error("Missing BRIGHT_DATA_KEY");
+  return createHash("sha256").update("geo-aeo-resume-v1:").update(key).digest();
+}
+
+function sealReference(id: string, request: ScrapeRequest): string {
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(id))
+    throw new Error("Invalid snapshot ID.");
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", resumeKey(), iv);
+  cipher.setAAD(Buffer.from(buildCacheKey(request)));
+  const ciphertext = Buffer.concat([cipher.update(id, "utf8"), cipher.final()]);
+  return Buffer.concat([iv, cipher.getAuthTag(), ciphertext]).toString(
+    "base64url",
   );
 }
 
-async function downloadSnapshot(snapshotId: string) {
-  const response = await fetchWithTimeout(
-    `https://api.brightdata.com/datasets/v3/snapshot/${snapshotId}?format=json`,
-    {
-      method: "GET",
-      headers: withAuthHeaders(),
-    },
-    60_000,
-  );
-
-  if (!response.ok) {
-    throw new Error(`Download failed (${response.status})`);
+function verifyReference(token: string, request: ScrapeRequest) {
+  const key = resumeKey();
+  try {
+    const data = Buffer.from(token, "base64url");
+    if (data.length <= 28 || data.toString("base64url") !== token)
+      throw new Error();
+    const decipher = createDecipheriv("aes-256-gcm", key, data.subarray(0, 12));
+    decipher.setAAD(Buffer.from(buildCacheKey(request)));
+    decipher.setAuthTag(data.subarray(12, 28));
+    return Buffer.concat([
+      decipher.update(data.subarray(28)),
+      decipher.final(),
+    ]).toString("utf8");
+  } catch {
+    throw new Error(
+      "Use the original resume token, prompt, engine and country.",
+    );
   }
+}
 
-  return response.json();
+async function waitForSnapshot(
+  id: string,
+  request: ScrapeRequest,
+  deadline: number,
+) {
+  const pending = new PendingSnapshot(
+    request.resumeToken ?? sealReference(id, request),
+  );
+  // A browser can persist the reference immediately. Subsequent checks poll once.
+  if (request.deferPending && !request.resumeToken) throw pending;
+  const remaining = (limit: number) => {
+    const ms = Math.min(limit, deadline - Date.now());
+    if (ms <= 0) throw pending;
+    return ms;
+  };
+  const get = async (path: string, limit: number) => {
+    const timeout = remaining(limit);
+    try {
+      const response = await fetchWithTimeout(
+        `https://api.brightdata.com/datasets/v3/${path}`,
+        { headers: withAuthHeaders() },
+        timeout,
+      );
+      if (
+        response.status === 202 ||
+        response.status === 429 ||
+        response.status >= 500
+      )
+        throw pending;
+      if (!response.ok)
+        throw new Error(`Snapshot check failed (${response.status}).`);
+      return await response.json();
+    } catch (error) {
+      // A transient GET failure must not cost the user the paid job.
+      if (
+        error instanceof TypeError ||
+        (error instanceof Error &&
+          ["TimeoutError", "AbortError", "SyntaxError"].includes(error.name))
+      )
+        throw pending;
+      throw error;
+    }
+  };
+  for (let attempt = 0; ; attempt++) {
+    const progress = await get(`progress/${id}`, 20_000);
+    if (progress.status === "ready") {
+      const result = await get(`snapshot/${id}?format=json`, 60_000);
+      if (result?.status === "running" || result?.status === "starting")
+        throw pending;
+      return result;
+    }
+    if (progress.status === "failed") throw new Error("Snapshot failed");
+    const delay = Math.min(2000 * 2 ** Math.floor(attempt / 5), 10_000);
+    if (request.deferPending || remaining(delay) < delay) throw pending;
+    await new Promise((resolve) => setTimeout(resolve, delay));
+  }
+}
+
+async function submit(request: ScrapeRequest, datasetId: string) {
+  const input = {
+    url: providerBaseUrl[request.provider],
+    prompt: request.prompt,
+    index: 1,
+    country: request.country,
+  };
+  // Short CLI deadlines need the async handoff before a synchronous request
+  // would return. Keep 90 seconds on /scrape to allow its normal handoff.
+  const timeout = request.timeoutMs ?? 90_000;
+  const trigger = timeout < 90_000;
+  const endpoint = trigger ? "trigger" : "scrape";
+  const response = await fetchWithTimeout(
+    `https://api.brightdata.com/datasets/v3/${endpoint}?dataset_id=${encodeURIComponent(datasetId)}&notify=false&include_errors=true&format=json`,
+    {
+      method: "POST",
+      headers: withAuthHeaders(),
+      body: JSON.stringify(trigger ? [input] : { input: [input] }),
+    },
+    trigger ? Math.min(timeout, 30_000) : 90_000,
+  );
+  if (!response.ok) throw new Error(`Scrape failed (${response.status})`);
+  const data = await response.json().catch(() => {
+    throw new Error("Bright Data returned an unreadable response.");
+  });
+  if (trigger && data?.id && !data.snapshot_id) return { snapshot_id: data.id };
+  return data;
 }
 
 export async function runAiScraper(
   request: ScrapeRequest,
 ): Promise<NormalizedScrapeResult> {
   const parsed = ProviderSchema.parse(request.provider);
-  const datasetId = getDatasetId(parsed);
-
-  // Only reachable if the env override is present but empty, since every
-  // provider has a working default.
-  if (!datasetId) {
-    throw new Error(
-      `${parsed} has no dataset ID. ${providerToDatasetEnv[parsed]} is set but empty — ` +
-        `remove it to fall back to the public default, or paste a dataset ID from ` +
-        `https://brightdata.com/cp/scrapers. The other engines run without it.`,
-    );
-  }
+  request = { ...request, country: (request.country ?? "US").toUpperCase() };
+  const reason = skipReason(parsed, request.country);
+  if (reason) throw new Error(reason);
 
   const cacheKey = buildCacheKey(request);
-  const cacheHit = inMemoryCache.get(cacheKey);
-  if (cacheHit && cacheHit.expiresAt > Date.now()) {
-    return {
-      ...cacheHit.value,
-      cached: true,
-    };
-  }
-
-  const inputRecord: Record<string, unknown> = {
-    url: providerBaseUrl[parsed],
-    prompt: request.prompt,
-    index: 1,
-  };
-
-  if (request.country) {
-    inputRecord.country = request.country;
-  }
-
-  // Bright Data's synchronous endpoint gives up after ~60s and hands back a
-  // snapshot_id to poll instead. Our own timeout must sit ABOVE that, or we
-  // abort in the same instant Bright Data is answering and lose the handoff —
-  // which is what made Gemini and Copilot (the two slowest engines) fail while
-  // the faster ones passed.
-  const scrapeResponse = await fetchWithTimeout(
-    `https://api.brightdata.com/datasets/v3/scrape?dataset_id=${datasetId}&notify=false&include_errors=true&format=json`,
-    {
-      method: "POST",
-      headers: withAuthHeaders(),
-      body: JSON.stringify({ input: [inputRecord] }),
-    },
-    90_000,
-  );
-
+  // Finish before checkVisibility's outer timeout so callers receive the token.
+  const deadline = Date.now() + (request.timeoutMs ?? 240_000) - 500;
   let payload: unknown;
-
-  if (!scrapeResponse.ok && scrapeResponse.status !== 202) {
-    const text = await scrapeResponse.text();
-    throw new Error(`Scrape failed (${scrapeResponse.status}): ${text}`);
-  }
-
-  payload = await scrapeResponse.json();
-
-  // The handoff arrives as 202, but also as a plain 200 whose body is a bare
-  // {snapshot_id} object rather than the usual array of records. Detect it by
-  // shape so either form is followed through to the poll.
-  const pendingId =
-    !Array.isArray(payload) &&
-    payload &&
-    typeof payload === "object" &&
-    typeof (payload as { snapshot_id?: unknown }).snapshot_id === "string"
-      ? (payload as { snapshot_id: string }).snapshot_id
-      : null;
-
-  if (pendingId) {
-    await monitorUntilReady(pendingId);
-    payload = await downloadSnapshot(pendingId);
+  if (request.resumeToken !== undefined) {
+    const id = verifyReference(request.resumeToken, request);
+    payload = await waitForSnapshot(id, request, deadline);
+  } else {
+    const cacheHit = inMemoryCache.get(cacheKey);
+    if (cacheHit && cacheHit.expiresAt > Date.now()) {
+      return { ...cacheHit.value, cached: true };
+    }
+    const response = await submit(request, getDatasetId(parsed));
+    // Either a 202 or a plain 200 can carry a snapshot handoff.
+    const id = response?.snapshot_id;
+    payload =
+      typeof id === "string" &&
+      !Array.isArray(response) &&
+      !response.answer_text &&
+      !response.answer_text_markdown &&
+      !response.error &&
+      !response.error_code
+        ? await waitForSnapshot(id, request, deadline)
+        : response;
   }
 
   // Keep unsanitized first record for structured source extraction
@@ -515,10 +544,7 @@ export async function runAiScraper(
     prompt: request.prompt,
     answer,
     sources: allSources,
-    snapshotId:
-      typeof record.snapshot_id === "string" ? record.snapshot_id : undefined,
     cached: false,
-    raw: sanitizedPayload,
     createdAt: new Date().toISOString(),
   };
 

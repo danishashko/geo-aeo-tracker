@@ -1,17 +1,13 @@
-/* eslint-disable no-console */
-
 // [provider, env override, Bright Data public dataset ID] — keep the defaults in
 // sync with lib/server/brightdata-scraper.ts.
 const providerEnv = [
   ["chatgpt", "BRIGHT_DATA_DATASET_CHATGPT", "gd_m7aof0k82r803d5bjm"],
-  ["perplexity", "BRIGHT_DATA_DATASET_PERPLEXITY", "gd_m7dhdot1vw9a7gc1n"],
   ["gemini", "BRIGHT_DATA_DATASET_GEMINI", "gd_mbz66arm2mf9cu856y"],
   ["google_ai", "BRIGHT_DATA_DATASET_GOOGLE_AI", "gd_mcswdt6z2elth3zqr2"],
 ];
 
 const providerBaseUrl = {
   chatgpt: "https://chatgpt.com/",
-  perplexity: "https://www.perplexity.ai/",
   gemini: "https://gemini.google.com/",
   google_ai: "https://www.google.com/",
 };
@@ -70,18 +66,26 @@ async function run() {
   );
 
   if (!scrapeRes.ok) {
-    const text = await scrapeRes.text();
-    throw new Error(`Scrape request failed (${scrapeRes.status}): ${text}`);
+    throw new Error(`Scrape request failed (${scrapeRes.status}).`);
   }
 
-  const data = await scrapeRes.json();
+  const data = await scrapeRes.json().catch(() => {
+    throw new Error("Bright Data returned an unreadable response.");
+  });
+  const first = Array.isArray(data) ? data[0] : data;
+  if (first?.error || first?.error_code)
+    throw new Error("Bright Data returned an error record.");
+  const answer = first?.answer_text || first?.answer_text_markdown;
+  const pending = !answer && Boolean(first?.snapshot_id);
+  if (!answer && !pending) throw new Error("Bright Data returned no answer.");
   console.log(
     JSON.stringify(
       {
         mode: "live",
         provider: selected.provider,
-        records: Array.isArray(data) ? data.length : 1,
-        preview: Array.isArray(data) ? data[0] : data,
+        status: pending ? "pending" : "answered",
+        records: pending ? 0 : Array.isArray(data) ? data.length : 1,
+        answerLength: answer?.length || 0,
       },
       null,
       2,

@@ -3,40 +3,20 @@ import {
   AI_SCRAPER_PROVIDERS,
   getDatasetId,
   runAiScraper,
+  PendingSnapshot,
   type AiScraperProvider,
 } from "./brightdata-scraper";
 import { fetchSerp } from "./serp";
 import { withTimeout } from "./http";
 import type { SerpResult } from "./sro-types";
 import { calcVisibilityScore, detectSentiment, findMentions } from "../scoring";
-
-export const ENGINE_LABELS: Record<AiScraperProvider, string> = {
-  chatgpt: "ChatGPT",
-  perplexity: "Perplexity",
-  gemini: "Gemini",
-  google_ai: "Google AI Mode",
-};
-
-// Known outages from https://docs.brightdata.com/release-notes. Listed with the
-// engines and attached to errors so a reader can tell an outage from a bug.
-export const ENGINE_NOTES: Partial<Record<AiScraperProvider, string>> = {
-  perplexity:
-    "Bright Data listed the Perplexity scraper as temporarily unavailable on 2026-11-10. Runs may fail until it is restored.",
-};
-
-export const RETIRED_ENGINES = [
-  {
-    id: "copilot",
-    label: "Microsoft Copilot",
-    reason: "Bright Data no longer runs a Copilot scraper.",
-  },
-  {
-    id: "grok",
-    label: "Grok",
-    reason:
-      "Bright Data lists its Grok scraper as unavailable since 2026-06-14.",
-  },
-];
+import {
+  ENGINE_LABELS,
+  ENGINE_NOTES,
+  RETIRED_ENGINES,
+  skipReason,
+} from "../engine-coverage";
+export { ENGINE_LABELS, ENGINE_NOTES, RETIRED_ENGINES, PendingSnapshot };
 
 export const OUTAGES_URL = "https://docs.brightdata.com/release-notes";
 
@@ -44,6 +24,8 @@ export type ScrapeFn = (req: {
   provider: AiScraperProvider;
   prompt: string;
   country?: string;
+  resumeToken?: string;
+  timeoutMs?: number;
 }) => Promise<{ answer: string; sources: string[]; cached: boolean }>;
 
 export type SerpFn = (
@@ -56,9 +38,7 @@ export const defaultScrape: ScrapeFn = (req) =>
 export const defaultSerp: SerpFn = fetchSerp;
 export const defaultDatasetId = getDatasetId;
 
-// Bright Data can poll a stuck snapshot for ~10 minutes (an engine outage looks
-// like this). Cap each engine so the others still come back inside the MCP
-// route's 300s maxDuration.
+// Leave time to return pending job references before the MCP route's 300s limit.
 export const ENGINE_TIMEOUT_MS = 240_000;
 
 /** Reads a timeout in ms from an env value, clamped to 10s-900s. */
@@ -68,14 +48,31 @@ export function timeoutFromEnv(value: string | undefined): number {
   return Math.min(900_000, Math.max(10_000, Math.round(n)));
 }
 
-export function listEngines(datasetId: (p: AiScraperProvider) => string) {
+export function listEngines(
+  datasetId: (p: AiScraperProvider) => string,
+  country = "US",
+  requested: readonly AiScraperProvider[] = AI_SCRAPER_PROVIDERS,
+) {
+  const selected = [...new Set(requested)];
+  const region = country.toUpperCase();
+  const engines: {
+    id: AiScraperProvider;
+    label: string;
+    datasetId: string;
+    note?: string;
+  }[] = [];
+  const skipped: { id: AiScraperProvider; label: string; reason: string }[] =
+    [];
+  for (const id of selected) {
+    const label = ENGINE_LABELS[id];
+    const reason = skipReason(id, region);
+    if (reason) skipped.push({ id, label, reason });
+    else engines.push({ id, label, datasetId: datasetId(id) });
+  }
   return {
-    engines: AI_SCRAPER_PROVIDERS.map((id) => ({
-      id,
-      label: ENGINE_LABELS[id],
-      datasetId: datasetId(id),
-      ...(ENGINE_NOTES[id] ? { note: ENGINE_NOTES[id] } : {}),
-    })),
+    country: region,
+    engines,
+    skipped,
     retired: RETIRED_ENGINES,
     outages: OUTAGES_URL,
   };
@@ -103,6 +100,8 @@ export interface VisibilityInput {
   websites?: string[];
   engines?: AiScraperProvider[];
   country?: string;
+  /** Only valid with a single, explicitly selected engine. */
+  resumeToken?: string;
   /** Return each full answer instead of a 600-character excerpt. */
   includeAnswer?: boolean;
 }
@@ -123,7 +122,18 @@ export async function checkVisibility(
   input: VisibilityInput,
   { scrape, timeoutMs, onEngineDone }: VisibilityOptions,
 ) {
-  const engines = [...new Set(input.engines ?? AI_SCRAPER_PROVIDERS)];
+  if (
+    input.resumeToken !== undefined &&
+    (!input.resumeToken || input.engines?.length !== 1)
+  ) {
+    throw new Error("Resume requires a token and exactly one engine.");
+  }
+  const {
+    country,
+    engines: eligible,
+    skipped,
+  } = listEngines(defaultDatasetId, input.country, input.engines);
+  const engines = eligible.map((engine) => engine.id);
   const brandTerms = [input.brand, ...(input.aliases ?? [])]
     .map((t) => t.trim())
     .filter(Boolean);
@@ -137,7 +147,13 @@ export async function checkVisibility(
   const settled = await Promise.allSettled(
     engines.map((provider) =>
       withTimeout(
-        scrape({ provider, prompt: input.prompt, country: input.country }),
+        scrape({
+          provider,
+          prompt: input.prompt,
+          country,
+          ...(input.resumeToken ? { resumeToken: input.resumeToken } : {}),
+          timeoutMs,
+        }),
         timeoutMs,
         ENGINE_LABELS[provider],
       ).finally(async () => {
@@ -153,14 +169,22 @@ export async function checkVisibility(
     const engine = engines[i];
     const label = ENGINE_LABELS[engine];
     if (s.status === "rejected") {
+      if (s.reason instanceof PendingSnapshot) {
+        return {
+          engine,
+          label,
+          status: "pending" as const,
+          resumeToken: s.reason.resumeToken,
+          error: s.reason.message,
+        };
+      }
       return {
         engine,
         label,
         status: "error" as const,
         error: /timed out after/.test(errorMessage(s.reason))
-          ? `${label} did not answer within ${Math.round(timeoutMs / 1000)}s. Bright Data's ${label} scraper is slow or down right now. Try again, or leave this engine out.`
+          ? `${label} did not answer within ${Math.round(timeoutMs / 1000)}s.`
           : errorMessage(s.reason),
-        ...(ENGINE_NOTES[engine] ? { note: ENGINE_NOTES[engine] } : {}),
       };
     }
     const { answer, sources, cached } = s.value;
@@ -170,7 +194,6 @@ export async function checkVisibility(
         label,
         status: "empty" as const,
         error: "Bright Data returned no answer text for this prompt.",
-        ...(ENGINE_NOTES[engine] ? { note: ENGINE_NOTES[engine] } : {}),
       };
     }
     const citedSite = sources.filter((src) => {
@@ -207,9 +230,13 @@ export async function checkVisibility(
   const summary = {
     prompt: input.prompt,
     brand: input.brand,
-    country: input.country ?? "US",
+    country,
     enginesAnswered: ok.length,
-    enginesFailed: results.length - ok.length,
+    enginesFailed: results.filter(
+      (r) => r.status === "error" || r.status === "empty",
+    ).length,
+    enginesPending: results.filter((r) => r.status === "pending").length,
+    enginesSkipped: skipped.length,
     enginesMentioningBrand: ok
       .filter((r) => r.brandMentions.length > 0)
       .map((r) => r.engine),
@@ -219,7 +246,7 @@ export async function checkVisibility(
         )
       : null,
   };
-  return { summary, results };
+  return { summary, results, skipped };
 }
 
 export type VisibilityReport = Awaited<ReturnType<typeof checkVisibility>>;

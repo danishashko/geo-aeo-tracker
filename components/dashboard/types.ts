@@ -1,3 +1,5 @@
+import { SUPPORTED_COUNTRIES } from "../../lib/engine-coverage";
+
 export type Provider =
   | "chatgpt"
   | "perplexity"
@@ -91,25 +93,15 @@ export const PROVIDER_LABELS: Record<Provider, string> = {
   perplexity: "Perplexity",
   copilot: "Copilot",
   gemini: "Gemini",
-  google_ai: "Google AI",
+  google_ai: "Google AI Mode",
 };
 
 /** Countries available for geo-scoped AI-visibility tracking (Bright Data geolocation, 2-letter codes) */
-export const COUNTRIES: { code: string; label: string }[] = [
-  { code: "US", label: "United States" },
-  { code: "GB", label: "United Kingdom" },
-  { code: "CA", label: "Canada" },
-  { code: "AU", label: "Australia" },
-  { code: "DE", label: "Germany" },
-  { code: "FR", label: "France" },
-  { code: "ES", label: "Spain" },
-  { code: "IT", label: "Italy" },
-  { code: "NL", label: "Netherlands" },
-  { code: "BR", label: "Brazil" },
-  { code: "IN", label: "India" },
-  { code: "JP", label: "Japan" },
-  { code: "MX", label: "Mexico" },
-];
+const regions = new Intl.DisplayNames("en", { type: "region" });
+export const COUNTRIES = SUPPORTED_COUNTRIES.map((code) => ({
+  code,
+  label: regions.of(code) ?? code,
+})).sort((a, b) => a.label.localeCompare(b.label, "en"));
 
 export const COUNTRY_LABELS: Record<string, string> = Object.fromEntries(
   COUNTRIES.map((c) => [c.code, c.label]),
@@ -165,7 +157,16 @@ export type TaggedPrompt = {
   tags: string[];
 };
 
+export type PendingCheck = Pick<
+  ScrapeRun,
+  "prompt" | "provider" | "createdAt"
+> & {
+  country: string;
+  resumeToken: string;
+};
+
 export type AppState = {
+  pendingChecks?: PendingCheck[];
   brand: BrandConfig;
   provider: Provider;
   /** Multiple providers selected for parallel runs */
@@ -206,6 +207,7 @@ export const tabs = [
   "AEO Audit",
   "SRO Analysis",
   "Automation",
+  "Engine coverage",
   "Documentation",
 ] as const;
 

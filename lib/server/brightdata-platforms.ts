@@ -5,6 +5,7 @@ import type {
   BrightDataSnapshotRecord,
   BrightDataCitation,
 } from "./sro-types";
+import { PUBLIC_DATASETS, skipReason } from "../engine-coverage";
 import { fetchWithTimeout } from "./http";
 
 const TRIGGER_URL = "https://api.brightdata.com/datasets/v3/trigger";
@@ -13,36 +14,36 @@ const SNAPSHOT_URL = "https://api.brightdata.com/datasets/v3/snapshot";
 const POLL_INTERVAL = 6_000;
 const MAX_POLLS = 50;
 
-export const PLATFORMS: PlatformConfig[] = [
+const platforms: PlatformConfig[] = [
   {
     id: "ai_mode",
     label: "Google AI Mode",
     datasetEnvVar: "BRIGHT_DATA_DATASET_GOOGLE_AI",
     targetUrl: "https://www.google.com/search?udm=50",
-    defaultDatasetId: "gd_mcswdt6z2elth3zqr2",
+    defaultDatasetId: PUBLIC_DATASETS.google_ai,
   },
   {
     id: "gemini",
     label: "Gemini",
     datasetEnvVar: "BRIGHT_DATA_DATASET_GEMINI",
     targetUrl: "https://gemini.google.com",
-    defaultDatasetId: "gd_mbz66arm2mf9cu856y",
+    defaultDatasetId: PUBLIC_DATASETS.gemini,
   },
   {
     id: "chatgpt",
     label: "ChatGPT",
     datasetEnvVar: "BRIGHT_DATA_DATASET_CHATGPT",
     targetUrl: "https://chatgpt.com",
-    defaultDatasetId: "gd_m7aof0k82r803d5bjm",
-  },
-  {
-    id: "perplexity",
-    label: "Perplexity",
-    datasetEnvVar: "BRIGHT_DATA_DATASET_PERPLEXITY",
-    targetUrl: "https://www.perplexity.ai",
-    defaultDatasetId: "gd_m7dhdot1vw9a7gc1n",
+    defaultDatasetId: PUBLIC_DATASETS.chatgpt,
   },
 ];
+
+function platformSkipReason({ id }: PlatformConfig) {
+  return skipReason(id === "ai_mode" ? "google_ai" : id, "US");
+}
+export const PLATFORMS = platforms.filter(
+  (platform) => !platformSkipReason(platform),
+);
 
 function getApiKey(): string {
   return process.env.BRIGHT_DATA_KEY ?? "";
@@ -151,13 +152,12 @@ async function triggerSnapshot(
   );
 
   if (!resp.ok) {
-    const text = await resp.text();
-    throw new Error(
-      `Trigger failed for ${platform.id}: ${resp.status} ${text}`,
-    );
+    throw new Error(`Trigger failed for ${platform.id} (${resp.status}).`);
   }
 
-  const data = await resp.json();
+  const data = await resp.json().catch(() => {
+    throw new Error("Bright Data returned an unreadable response.");
+  });
   const snapshotId = data.snapshot_id || data.id;
   if (!snapshotId) {
     throw new Error(`No snapshot_id in response for ${platform.id}`);
@@ -207,7 +207,7 @@ async function pollSnapshot(
       }
     }
   }
-  throw new Error(`Snapshot ${snapshotId} timed out after ${MAX_POLLS} polls`);
+  throw new Error(`Snapshot timed out after ${MAX_POLLS} polls`);
 }
 
 export async function scrapePlatform(
@@ -216,6 +216,8 @@ export async function scrapePlatform(
   targetUrl: string,
 ): Promise<PlatformResult> {
   try {
+    const reason = platformSkipReason(platform);
+    if (reason) throw new Error(reason);
     const snapshotId = await triggerSnapshot(platform, keyword);
     const records = await pollSnapshot(snapshotId);
 

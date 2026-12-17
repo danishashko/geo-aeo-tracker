@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { createMcpServer, engineTimeoutFromEnv, type McpDeps } from "./mcp";
+import { PendingSnapshot } from "./brightdata-scraper";
 import { checkMcpAuth } from "./mcp-auth";
 import type { SerpResult } from "./sro-types";
 
@@ -68,10 +69,6 @@ const ALL_OK: Answers = {
       "Forkful is the best pick for busy families. Greenplate is a close second.",
     sources: ["https://www.forkful.com/plans", "https://cnet.com/x"],
   },
-  perplexity: {
-    answer: "Greenplate and Hearthbox lead.",
-    sources: ["https://hearthbox.com"],
-  },
   gemini: { answer: "Try Forkful.", sources: [] },
   google_ai: {
     answer: "Hearthbox is popular.",
@@ -92,18 +89,18 @@ test("tools/list exposes the four tools", async () => {
   assert.deepEqual(cv.inputSchema.required?.sort(), ["brand", "prompt"]);
 });
 
-test("list_engines: four live engines, Copilot and Grok retired", async () => {
+test("list_engines: three eligible engines and the reasons for exclusions", async () => {
   const client = await connect(fakeDeps(ALL_OK).deps);
   const { data } = body(
     await client.callTool({ name: "list_engines", arguments: {} }),
   );
   assert.deepEqual(
     data.engines.map((e: { id: string }) => e.id),
-    ["chatgpt", "perplexity", "gemini", "google_ai"],
+    ["chatgpt", "gemini", "google_ai"],
   );
   assert.equal(data.engines[0].datasetId, "gd_chatgpt");
   assert.ok(
-    data.engines.find((e: { id: string }) => e.id === "perplexity").note,
+    data.skipped.find((e: { id: string }) => e.id === "perplexity").reason,
   );
   assert.deepEqual(
     data.retired.map((e: { id: string }) => e.id),
@@ -127,7 +124,7 @@ test("check_visibility scores each engine like the dashboard", async () => {
     }),
   );
   assert.equal(isError, false);
-  assert.equal(calls.length, 4);
+  assert.equal(calls.length, 3);
   assert.ok(calls.every((c) => c.country === "GB"));
 
   const by = Object.fromEntries(
@@ -141,13 +138,14 @@ test("check_visibility scores each engine like the dashboard", async () => {
   ]);
   assert.deepEqual(by.chatgpt.competitorMentions, ["Greenplate"]);
   assert.ok(by.chatgpt.visibilityScore >= 70);
-  assert.equal(by.perplexity.visibilityScore, 0);
-  assert.equal(by.perplexity.sentiment, "not-mentioned");
+  assert.equal(by.perplexity, undefined);
+  assert.equal(data.summary.enginesSkipped, 1);
+  assert.equal(by.google_ai.sentiment, "not-mentioned");
   // A subdomain of the brand site counts as cited even with no mention.
   assert.equal(by.google_ai.websiteCited, true);
   assert.equal(by.google_ai.visibilityScore, 0);
 
-  assert.equal(data.summary.enginesAnswered, 4);
+  assert.equal(data.summary.enginesAnswered, 3);
   assert.equal(data.summary.country, "GB");
   assert.deepEqual(data.summary.enginesMentioningBrand.sort(), [
     "chatgpt",
@@ -158,7 +156,7 @@ test("check_visibility scores each engine like the dashboard", async () => {
 test("check_visibility: one engine failing does not sink the others", async () => {
   const { deps } = fakeDeps({
     ...ALL_OK,
-    perplexity: new Error("Scrape failed (502)"),
+    gemini: new Error("Scrape failed (502)"),
   });
   const client = await connect(deps);
   const { isError, data } = body(
@@ -167,17 +165,14 @@ test("check_visibility: one engine failing does not sink the others", async () =
       arguments: {
         prompt: "best meal kit",
         brand: "Forkful",
-        engines: ["chatgpt", "perplexity"],
+        engines: ["chatgpt", "gemini"],
       },
     }),
   );
   assert.equal(isError, false);
-  const p = data.results.find(
-    (r: { engine: string }) => r.engine === "perplexity",
-  );
+  const p = data.results.find((r: { engine: string }) => r.engine === "gemini");
   assert.equal(p.status, "error");
   assert.match(p.error, /502/);
-  assert.match(p.note, /temporarily unavailable/);
   assert.equal(data.summary.enginesFailed, 1);
 });
 
@@ -338,7 +333,7 @@ test("check_visibility: a stuck engine times out alone, with progress per engine
   const { deps } = fakeDeps(ALL_OK, { engineTimeoutMs: 50 });
   const realScrape = deps.scrape;
   deps.scrape = (req) =>
-    req.provider === "perplexity" ? new Promise(() => {}) : realScrape(req);
+    req.provider === "gemini" ? new Promise(() => {}) : realScrape(req);
   const client = await connect(deps);
   const progress: number[] = [];
   const res = await client.callTool(
@@ -351,13 +346,11 @@ test("check_visibility: a stuck engine times out alone, with progress per engine
   );
   const { isError, data } = body(res);
   assert.equal(isError, false);
-  const p = data.results.find(
-    (r: { engine: string }) => r.engine === "perplexity",
-  );
+  const p = data.results.find((r: { engine: string }) => r.engine === "gemini");
   assert.equal(p.status, "error");
-  assert.match(p.error, /Perplexity did not answer within 0s/);
-  assert.equal(data.summary.enginesAnswered, 3);
-  assert.deepEqual(progress, [1, 2, 3, 4]);
+  assert.match(p.error, /Gemini did not answer within 0s/);
+  assert.equal(data.summary.enginesAnswered, 2);
+  assert.deepEqual(progress, [1, 2, 3]);
 });
 
 test("google_serp calls the SERP once (fetchSerp does the retry)", async () => {
@@ -397,4 +390,75 @@ test("engineTimeoutFromEnv clamps the override", () => {
     if (prev === undefined) delete process.env.MCP_ENGINE_TIMEOUT_MS;
     else process.env.MCP_ENGINE_TIMEOUT_MS = prev;
   }
+});
+
+test("list_engines and check_visibility agree when a country is unsupported", async () => {
+  const { deps, calls } = fakeDeps(ALL_OK);
+  const client = await connect(deps);
+  const { data } = body(
+    await client.callTool({
+      name: "list_engines",
+      arguments: { country: "zz" },
+    }),
+  );
+  assert.equal(data.country, "ZZ");
+  assert.equal(data.engines.length, 0);
+  const checked = body(
+    await client.callTool({
+      name: "check_visibility",
+      arguments: { prompt: "best meal kit", brand: "Forkful", country: "zz" },
+    }),
+  );
+  assert.deepEqual(checked.data.skipped, data.skipped);
+  assert.equal(checked.data.summary.enginesFailed, 0);
+  assert.equal(checked.data.summary.averageVisibility, null);
+  assert.equal(calls.length, 0);
+});
+
+test("pending work stays out of the average and can be resumed for one engine", async () => {
+  let calls = 0;
+  const client = await connect(
+    fakeDeps(
+      {},
+      {
+        scrape: async (req) => {
+          calls++;
+          if (!req.resumeToken) throw new PendingSnapshot("demo-token");
+          assert.equal(req.resumeToken, "demo-token");
+          return {
+            answer: "Forkful is a good choice.",
+            sources: [],
+            cached: false,
+          };
+        },
+      },
+    ).deps,
+  );
+  const args = {
+    prompt: "best meal kit",
+    brand: "Forkful",
+    engines: ["gemini"],
+  };
+  const first = body(
+    await client.callTool({ name: "check_visibility", arguments: args }),
+  );
+  assert.equal(first.isError, false);
+  assert.equal(first.data.results[0].status, "pending");
+  assert.equal(first.data.summary.enginesPending, 1);
+  assert.equal(first.data.summary.enginesFailed, 0);
+  assert.equal(first.data.summary.averageVisibility, null);
+  const resume = { ...args, resume_token: first.data.results[0].resumeToken };
+  const invalid = body(
+    await client.callTool({
+      name: "check_visibility",
+      arguments: { ...resume, engines: ["chatgpt", "gemini"] },
+    }),
+  );
+  assert.equal(invalid.isError, true);
+  assert.equal(calls, 1);
+  const last = body(
+    await client.callTool({ name: "check_visibility", arguments: resume }),
+  );
+  assert.equal(last.data.summary.enginesAnswered, 1);
+  assert.equal(calls, 2);
 });

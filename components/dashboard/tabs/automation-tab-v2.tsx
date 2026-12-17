@@ -1,3 +1,4 @@
+import {Bell, Timer} from "lucide-react";
 import { useState } from "react";
 import type { DriftAlert, ScheduleInterval } from "@/components/dashboard/types";
 import { PROVIDER_LABELS, SCHEDULE_OPTIONS } from "@/components/dashboard/types";
@@ -8,6 +9,7 @@ type AutomationTabProps = {
   lastScheduledRun: string | null;
   driftAlerts: DriftAlert[];
   busy: boolean;
+  canRun: boolean;
   onToggleSchedule: (enabled: boolean) => void;
   onIntervalChange: (interval: ScheduleInterval) => void;
   onRunNow: () => void;
@@ -21,6 +23,7 @@ export function AutomationTab({
   lastScheduledRun,
   driftAlerts,
   busy,
+  canRun,
   onToggleSchedule,
   onIntervalChange,
   onRunNow,
@@ -40,15 +43,19 @@ export function AutomationTab({
         <div className="flex items-center justify-between mb-4">
           <div>
             <h3 className="text-sm font-semibold text-th-text flex items-center gap-2">
-              <span>⏱</span> Auto-Run Scheduler
+              <Timer size={16}/> Run schedule
             </h3>
             <p className="mt-0.5 text-xs text-th-text-muted">
               Automatically re-run all tracked prompts on a schedule. Drift alerts trigger when visibility changes.
             </p>
           </div>
           <button
+            aria-label="Run on schedule"
+            role="switch"
+            aria-checked={scheduleEnabled}
+            disabled={busy || !canRun}
             onClick={() => onToggleSchedule(!scheduleEnabled)}
-            className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors ${
+            className={`relative inline-flex shrink-0 h-7 w-12 items-center rounded-full transition-colors ${
               scheduleEnabled ? "bg-th-accent" : "bg-th-card-alt border border-th-border"
             }`}
           >
@@ -105,7 +112,7 @@ export function AutomationTab({
           )}
           <button
             onClick={onRunNow}
-            disabled={busy}
+            disabled={busy || !canRun}
             className="ml-auto rounded-lg bg-th-accent px-3 py-1.5 text-xs font-medium text-th-text-inverse hover:brightness-110 transition disabled:opacity-50"
           >
             {busy ? "Running…" : "Run Now"}
@@ -145,7 +152,7 @@ export function AutomationTab({
       <div className="rounded-xl border border-th-border bg-th-card p-4">
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2">
-            <span className="text-base">🔔</span>
+            <Bell size={16}/>
             <h3 className="text-sm font-semibold text-th-text">
               Drift Alerts
               {activeAlerts.length > 0 && (

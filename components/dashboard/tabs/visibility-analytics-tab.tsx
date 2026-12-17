@@ -1,273 +1,335 @@
-import { useCallback } from "react";
-import {
-  CartesianGrid,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
-import {
-  ALL_PROVIDERS,
-  PROVIDER_LABELS,
-  COUNTRY_LABELS,
-  type ScrapeRun,
-} from "@/components/dashboard/types";
+"use client";
 
-// Brand-ish accent per engine, chosen to stay legible in both themes.
-const PROVIDER_COLORS: Record<string, string> = {
-  chatgpt: "#10a37f",
-  perplexity: "#20b8cd",
-  copilot: "#0a84ff",
-  gemini: "#4285f4",
-  google_ai: "#ea8600",
-};
+import { useEffect, useMemo, useState } from "react";
+import {
+  ArrowRight,
+  CalendarDays,
+  ChevronRight,
+  CircleHelp,
+  Download,
+  Globe,
+  Layers,
+  X,
+} from "lucide-react";
+import { avg, day, history, summary } from "@/lib/analytics";
+import { LIVE_ENGINES } from "@/lib/engine-coverage";
+import { COUNTRY_LABELS, type ScrapeRun } from "../types";
+import { Drawer, EngineLogo, Filter, engineName } from "../analytics/controls";
+import { PromptChanges } from "../analytics/prompt-changes";
+import { Sparkline, Trend, dateLabel } from "../analytics/trend";
+import css from "../analytics/analytics.module.css";
 
 type VisibilityAnalyticsTabProps = {
-  data: Array<{ day: string; visibility: number }>;
   runs: ScrapeRun[];
+  brandName: string;
+  onCoverage: () => void;
+  onStart: () => void;
+  onFilteredRunsChange: (runs: ScrapeRun[]) => void;
 };
 
-function downloadCsv(filename: string, content: string) {
-  const blob = new Blob([content], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
+type Stats = ReturnType<typeof summary>;
+
+function exportTrend(trend: Stats["trend"]) {
+  const rows = trend.map(({ date, visibility }) => `${date},${visibility}`);
+  const csv = ["Day,Avg Visibility (%)", ...rows].join("\n");
+  const url = URL.createObjectURL(
+    new Blob([csv], { type: "text/csv;charset=utf-8;" }),
+  );
   const link = document.createElement("a");
   link.href = url;
-  link.download = filename;
+  link.download = `aeo-trend-${new Date().toISOString().slice(0, 10)}.csv`;
   link.click();
   URL.revokeObjectURL(url);
 }
 
-export function VisibilityAnalyticsTab({
-  data,
-  runs,
-}: VisibilityAnalyticsTabProps) {
-  const exportRunsCsv = useCallback(() => {
-    const header =
-      "Date,Provider,Country,Prompt,Visibility Score,Sentiment,Brand Mentions,Competitor Mentions,Sources Count\n";
-    const rows = runs
-      .map((r) =>
-        [
-          r.createdAt,
-          r.provider,
-          r.country || "US",
-          `"${r.prompt.replace(/"/g, '""')}"`,
-          r.visibilityScore ?? 0,
-          r.sentiment ?? "",
-          (r.brandMentions ?? []).join("; "),
-          (r.competitorMentions ?? []).join("; "),
-          r.sources.length,
-        ].join(","),
-      )
-      .join("\n");
-    downloadCsv(
-      `aeo-runs-${new Date().toISOString().slice(0, 10)}.csv`,
-      header + rows,
-    );
-  }, [runs]);
+// Anchor presets to the most recent saved response, even for archived projects.
+function dateOptions(runs: ScrapeRun[]): Record<string, string> {
+  if (!runs.length) return { "": "All dates" };
+  const dates = runs.map(day).sort();
+  const first = dates[0];
+  const last = dates[dates.length - 1];
+  const label = (start: string) => {
+    if (start === last) return dateLabel(last);
+    if (start.slice(0, 4) !== last.slice(0, 4)) return `${start} to ${last}`;
+    return `${dateLabel(start)} to ${dateLabel(last)}`;
+  };
+  const options: Record<string, string> = { "": label(first) };
+  for (const days of [90, 30, 21, 7, 0]) {
+    const start = new Date(last);
+    start.setUTCDate(start.getUTCDate() - days);
+    const iso = start.toISOString().slice(0, 10);
+    if (iso > first) options[iso] = label(iso);
+  }
+  return options;
+}
 
-  const exportTrendCsv = useCallback(() => {
-    const header = "Day,Avg Visibility (%)\n";
-    const rows = data.map((d) => `${d.day},${d.visibility}`).join("\n");
-    downloadCsv(
-      `aeo-trend-${new Date().toISOString().slice(0, 10)}.csv`,
-      header + rows,
-    );
-  }, [data]);
-
-  // Sentiment distribution
-  const sentimentCounts = runs.reduce(
-    (acc, r) => {
-      const s = r.sentiment ?? "neutral";
-      acc[s] = (acc[s] || 0) + 1;
-      return acc;
-    },
-    {} as Record<string, number>,
-  );
-
-  // Per-engine average visibility, highest first.
-  const byProvider = ALL_PROVIDERS.map((provider) => {
-    const rs = runs.filter((r) => r.provider === provider);
-    const avg = rs.length
-      ? Math.round(
-          rs.reduce((a, r) => a + (r.visibilityScore ?? 0), 0) / rs.length,
-        )
-      : 0;
-    return { provider, avg, count: rs.length };
-  })
-    .filter((x) => x.count > 0)
-    .sort((a, b) => b.avg - a.avg);
-
-  // Per-country average visibility, highest first (geo-scoped runs only).
-  const byCountry = Object.values(
-    runs.reduce(
-      (acc, r) => {
-        const code = r.country || "US";
-        if (!acc[code]) acc[code] = { code, sum: 0, count: 0 };
-        acc[code].sum += r.visibilityScore ?? 0;
-        acc[code].count += 1;
-        return acc;
-      },
-      {} as Record<string, { code: string; sum: number; count: number }>,
-    ),
-  )
-    .map((c) => ({ code: c.code, avg: Math.round(c.sum / c.count) }))
-    .sort((a, b) => b.avg - a.avg);
-
+function Rankings({
+  stats,
+  engine,
+  setEngine,
+  onCoverage,
+}: {
+  stats: Stats;
+  engine: string;
+  setEngine: (engine: string) => void;
+  onCoverage: () => void;
+}) {
+  const [help, setHelp] = useState(false);
   return (
-    <div className="space-y-4">
-      {/* Visibility by AI engine */}
-      <div className="rounded-lg border border-th-border bg-th-card p-4">
-        <div className="mb-3 text-xs font-medium uppercase tracking-wider text-th-text-muted">
-          Visibility by AI engine
-        </div>
-        {byProvider.length === 0 ? (
-          <p className="text-sm text-th-text-muted">
-            Run prompts to see how each AI engine ranks your brand.
+    <section className={`${css.card} ${css.ranks}`}>
+      <div className={css.bar}>
+        <h2>Visibility by engine</h2>
+        <button
+          className={css.help}
+          aria-label="About the visibility score"
+          onClick={() => setHelp(true)}
+        >
+          <CircleHelp size={17} />
+        </button>
+      </div>
+      <div className={css.rankList}>
+        {stats.byEngine.map((row) => (
+          <button
+            className={css.engine}
+            key={row.id}
+            onClick={() => setEngine(engine ? "" : row.id)}
+            title={
+              engine ? "Show all engines" : `Filter by ${engineName(row.id)}`
+            }
+            aria-pressed={engine === row.id}
+          >
+            <span className={css.logo}>
+              <EngineLogo id={row.id} size={22} />
+            </span>
+            <span>
+              <b>{engineName(row.id)}</b>
+              <small>
+                {row.answers} answer{row.answers === 1 ? "" : "s"}
+                {!LIVE_ENGINES.some((id) => id === row.id) && " · Paused"}
+              </small>
+            </span>
+            <Sparkline engine={row} />
+            <strong>{row.visibility}</strong>
+            {engine ? <X size={14} /> : <ChevronRight size={14} />}
+          </button>
+        ))}
+      </div>
+      <button className={css.footer} onClick={onCoverage}>
+        Check engine coverage <ArrowRight size={16} />
+      </button>
+      {help && (
+        <Drawer title="Visibility score" onClose={() => setHelp(false)}>
+          <p>
+            Each answer scores up to 100 based on brand mentions, position,
+            frequency, citations and sentiment. An engine’s score averages its
+            answers in the selected period.
           </p>
-        ) : (
-          <div className="space-y-2.5">
-            {byProvider.map(({ provider, avg }) => (
-              <div key={provider} className="flex items-center gap-3">
-                <span className="flex w-28 shrink-0 items-center gap-1.5 text-sm text-th-text">
-                  <span
-                    className="h-2 w-2 shrink-0 rounded-full"
-                    style={{ backgroundColor: PROVIDER_COLORS[provider] }}
-                  />
-                  {PROVIDER_LABELS[provider]}
-                </span>
-                <div className="relative h-2.5 flex-1 overflow-hidden rounded-full bg-th-card-alt">
-                  <div
-                    className="absolute inset-y-0 left-0 rounded-full transition-all"
-                    style={{
-                      width: `${avg}%`,
-                      backgroundColor: PROVIDER_COLORS[provider],
-                    }}
-                  />
-                </div>
-                <span className="w-10 shrink-0 text-right text-sm font-semibold tabular-nums text-th-text">
-                  {avg}%
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Visibility by country */}
-      {byCountry.length > 0 && (
-        <div className="rounded-lg border border-th-border bg-th-card p-4">
-          <div className="mb-3 text-xs font-medium uppercase tracking-wider text-th-text-muted">
-            Visibility by country
-          </div>
-          <div className="space-y-2.5">
-            {byCountry.map(({ code, avg }) => (
-              <div key={code} className="flex items-center gap-3">
-                <span className="w-28 shrink-0 text-sm text-th-text">
-                  {code} — {COUNTRY_LABELS[code] ?? code}
-                </span>
-                <div className="relative h-2.5 flex-1 overflow-hidden rounded-full bg-th-card-alt">
-                  <div
-                    className="absolute inset-y-0 left-0 rounded-full bg-th-accent transition-all"
-                    style={{ width: `${avg}%` }}
-                  />
-                </div>
-                <span className="w-10 shrink-0 text-right text-sm font-semibold tabular-nums text-th-text">
-                  {avg}%
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
+          <h3>Change in visibility</h3>
+          <p>
+            The arrow compares the earlier and later halves of the selected
+            answers. Each chart point shows the average for one collection date.
+            The mix of engines and countries can vary by date.
+          </p>
+          <h3>Historical answers</h3>
+          <p>
+            Saved answers still count toward historical scores when an engine is
+            paused.
+          </p>
+        </Drawer>
       )}
+    </section>
+  );
+}
 
-      {/* Sentiment distribution */}
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-        {(["positive", "neutral", "negative", "not-mentioned"] as const).map(
-          (s) => {
-            const colors: Record<string, string> = {
-              positive: "text-th-success",
-              neutral: "text-th-text-accent",
-              negative: "text-th-danger",
-              "not-mentioned": "text-th-text-muted",
-            };
-            return (
-              <div
-                key={s}
-                className="rounded-lg border border-th-border bg-th-card px-3 py-2.5"
-              >
-                <div className="text-xs uppercase tracking-wider text-th-text-muted">
-                  {s}
-                </div>
-                <div className={`mt-0.5 text-xl font-bold ${colors[s]}`}>
-                  {sentimentCounts[s] || 0}
-                </div>
-              </div>
-            );
-          },
+function Breakdown({ runs, stats }: { runs: ScrapeRun[]; stats: Stats }) {
+  const countries = new Map<string, ScrapeRun[]>();
+  const sentiments = {
+    positive: 0,
+    neutral: 0,
+    negative: 0,
+    "not-mentioned": 0,
+  };
+  for (const run of runs) {
+    const code = run.country || "Unspecified";
+    const group = countries.get(code);
+    if (group) group.push(run);
+    else countries.set(code, [run]);
+    sentiments[run.sentiment ?? "neutral"]++;
+  }
+  const markets = Array.from(countries, ([code, rows]) => ({
+    code,
+    score: avg(rows) ?? 0,
+    answers: rows.length,
+  })).sort((a, b) => b.score - a.score);
+  const labels = {
+    positive: "Positive",
+    neutral: "Neutral",
+    negative: "Negative",
+    "not-mentioned": "No mention",
+  };
+  return (
+    <div className={css.grid}>
+      <section className={css.card}>
+        <div className={css.bar}>
+          <h2>Visibility by country</h2>
+          <button
+            className={css.outline}
+            onClick={() => exportTrend(stats.trend)}
+          >
+            <Download size={15} />
+            Export trend CSV
+          </button>
+        </div>
+        {markets.map(({ code, score, answers }) => (
+          <div className={css.market} key={code}>
+            <span>{COUNTRY_LABELS[code] ?? code}</span>
+            <div>
+              <i style={{ width: `${score}%` }} />
+            </div>
+            <small>
+              {answers} answer{answers === 1 ? "" : "s"}
+            </small>
+            <strong>{score}</strong>
+          </div>
+        ))}
+      </section>
+      <section className={css.card}>
+        <div className={css.bar}>
+          <h2>Sentiment</h2>
+        </div>
+        {(Object.keys(labels) as ScrapeRun["sentiment"][]).map((key) => (
+          <div className={css.market} key={key}>
+            <span>{labels[key]}</span>
+            <div>
+              <i
+                data-tone={key}
+                style={{ width: `${(100 * sentiments[key]) / runs.length}%` }}
+              />
+            </div>
+            <strong>{sentiments[key]}</strong>
+          </div>
+        ))}
+      </section>
+    </div>
+  );
+}
+
+export function VisibilityAnalyticsTab({
+  runs,
+  brandName,
+  onCoverage,
+  onStart,
+  onFilteredRunsChange,
+}: VisibilityAnalyticsTabProps) {
+  const [engine, setEngine] = useState("");
+  const [country, setCountry] = useState("");
+  const [from, setFrom] = useState("");
+  const brand = brandName.trim() || "Your brand";
+  const options = useMemo(() => {
+    const engines: Record<string, string> = { "": "All engines" };
+    const countries: Record<string, string> = { "": "All countries" };
+    for (const run of runs) {
+      engines[run.provider] = engineName(run.provider);
+      if (run.country)
+        countries[run.country] = COUNTRY_LABELS[run.country] ?? run.country;
+    }
+    return { engines, countries, dates: dateOptions(runs) };
+  }, [runs]);
+  const start = options.dates[from] ? from : "";
+  const provider = options.engines[engine] ? engine : "";
+  const market = options.countries[country] ? country : "";
+  const filtered = useMemo(
+    () => history(runs, market, provider, start),
+    [runs, market, provider, start],
+  );
+  useEffect(() => {
+    onFilteredRunsChange(filtered);
+  }, [filtered, onFilteredRunsChange]);
+  const stats = useMemo(() => summary(filtered), [filtered]);
+  return (
+    <div className={css.analytics}>
+      <div className={css.title}>
+        <div>
+          <h1>AI visibility</h1>
+          {stats.answers > 0 && (
+            <p>
+              {brand} appeared in{" "}
+              <b>
+                {stats.mentions} of {stats.answers}
+              </b>{" "}
+              answer{stats.answers === 1 ? "" : "s"} across{" "}
+              {stats.byEngine.length} engine
+              {stats.byEngine.length === 1 ? "" : "s"}.
+            </p>
+          )}
+        </div>
+        {runs.length > 0 && (
+          <div className={css.filters}>
+            <Filter
+              label="Engine"
+              icon={Layers}
+              options={options.engines}
+              value={provider}
+              onChange={setEngine}
+            />
+            <Filter
+              label="Country"
+              icon={Globe}
+              options={options.countries}
+              value={market}
+              onChange={setCountry}
+            />
+            <Filter
+              label="Date range"
+              icon={CalendarDays}
+              options={options.dates}
+              value={start}
+              onChange={setFrom}
+            />
+          </div>
         )}
       </div>
-
-      {/* Chart */}
-      {data.length === 0 ? (
-        <div className="rounded-lg border border-th-border bg-th-card-alt p-8 text-center text-sm text-th-text-secondary">
-          No trend data yet. Run prompts to populate visibility trend.
-        </div>
+      {stats.answers ? (
+        <>
+          <div className={css.grid}>
+            <Trend stats={stats} />
+            <Rankings
+              stats={stats}
+              engine={provider}
+              setEngine={setEngine}
+              onCoverage={onCoverage}
+            />
+          </div>
+          <PromptChanges runs={filtered} brand={brand} />
+          <Breakdown runs={filtered} stats={stats} />
+        </>
       ) : (
-        <div className="h-80 w-full rounded-lg border border-th-border bg-th-card-alt p-2">
-          <ResponsiveContainer minHeight={200} initialDimension={{ width: 320, height: 320 }}>
-            <LineChart data={data}>
-              <CartesianGrid
-                stroke="var(--th-chart-grid)"
-                strokeDasharray="3 3"
-              />
-              <XAxis
-                dataKey="day"
-                tick={{ fill: "var(--th-chart-axis)", fontSize: 12 }}
-              />
-              <YAxis
-                domain={[0, 100]}
-                tick={{ fill: "var(--th-chart-axis)", fontSize: 12 }}
-              />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: "var(--th-card)",
-                  border: "1px solid var(--th-border)",
-                  borderRadius: "8px",
-                  color: "var(--th-text)",
+        <div className={`${css.card} ${css.blank}`}>
+          {runs.length ? (
+            <>
+              No matching answers.
+              <button
+                className={css.outline}
+                onClick={() => {
+                  setEngine("");
+                  setCountry("");
+                  setFrom("");
                 }}
-              />
-              <Line
-                type="monotone"
-                dataKey="visibility"
-                name="Avg Visibility %"
-                stroke="var(--th-accent)"
-                strokeWidth={2.5}
-                dot={{ r: 3, fill: "var(--th-accent)" }}
-              />
-            </LineChart>
-          </ResponsiveContainer>
+              >
+                Clear filters
+              </button>
+            </>
+          ) : (
+            <>
+              {brandName.trim()?`Run a prompt to see when AI engines mention ${brand}.`:"Set your brand and website to start tracking mentions and citations."}
+              <button className={css.outline} onClick={onStart}>{brandName.trim()?"Open prompt hub":"Set up your project"}</button>
+              <button className={css.outline} onClick={onCoverage}>
+                Check engine coverage
+              </button>
+            </>
+          )}
         </div>
       )}
-
-      {/* Export buttons */}
-      <div className="flex gap-2">
-        <button
-          onClick={exportRunsCsv}
-          disabled={runs.length === 0}
-          className="bd-chip rounded-lg px-4 py-2 text-sm disabled:opacity-40"
-        >
-          Export All Runs (CSV)
-        </button>
-        <button
-          onClick={exportTrendCsv}
-          disabled={data.length === 0}
-          className="bd-chip rounded-lg px-4 py-2 text-sm disabled:opacity-40"
-        >
-          Export Trend Data (CSV)
-        </button>
-      </div>
     </div>
   );
 }

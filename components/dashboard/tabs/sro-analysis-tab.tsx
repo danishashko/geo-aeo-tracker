@@ -1,5 +1,6 @@
 "use client";
 
+import { FileText, Blocks, Settings2, Target, Microscope, Globe, ChartColumn, Lightbulb, Search, Trophy, File } from "lucide-react";
 import { useState, useCallback } from "react";
 import type {
   GroundingResult,
@@ -403,15 +404,10 @@ function CategoryBadge({
 }: {
   category: LLMRecommendation["category"];
 }) {
-  const icons: Record<string, string> = {
-    content: "📝",
-    structure: "🏗️",
-    technical: "⚙️",
-    strategy: "🎯",
-  };
+  const CategoryIcon = {content:FileText,structure:Blocks,technical:Settings2,strategy:Target}[category] ?? File;
   return (
     <span className="inline-flex items-center gap-1 rounded-full border border-th-border bg-th-card-alt px-2 py-0.5 text-xs text-th-text-secondary">
-      {icons[category] || "📋"} {category}
+      <CategoryIcon size={14}/> {category}
     </span>
   );
 }
@@ -690,7 +686,7 @@ export function SROAnalysisTab({
           {s.grounding && (
             <div className="rounded-xl border border-th-border bg-th-card p-4 shadow-sm">
               <div className="mb-2 text-sm font-semibold text-th-text">
-                🔬 Gemini Grounding
+                <Microscope size={17} className="inline-block align-middle" /> Gemini Grounding
               </div>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <Stat
@@ -732,7 +728,7 @@ export function SROAnalysisTab({
           {s.platforms.length > 0 && (
             <div className="rounded-xl border border-th-border bg-th-card p-4 shadow-sm">
               <div className="mb-2 text-sm font-semibold text-th-text">
-                🌐 Cross-Platform Citations
+                <Globe size={17} className="inline-block align-middle" /> Cross-Platform Citations
               </div>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
                 {s.platforms.map((p) => (
@@ -786,7 +782,7 @@ export function SROAnalysisTab({
           {s.serp && (
             <div className="rounded-xl border border-th-border bg-th-card p-4 shadow-sm">
               <div className="mb-2 text-sm font-semibold text-th-text">
-                📊 SERP Ranking
+                <ChartColumn size={17} className="inline-block align-middle" /> SERP Ranking
               </div>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 <Stat
@@ -837,7 +833,7 @@ export function SROAnalysisTab({
           {s.llmAnalysis && s.llmAnalysis.recommendations.length > 0 && (
             <div className="rounded-xl border border-th-border bg-th-card p-4 shadow-sm">
               <div className="mb-3 text-sm font-semibold text-th-text">
-                💡 Recommendations
+                <Lightbulb size={17} className="inline-block align-middle" /> Recommendations
               </div>
               <div className="space-y-3">
                 {s.llmAnalysis.recommendations.map((rec, i) => (
@@ -882,7 +878,7 @@ export function SROAnalysisTab({
                 {s.llmAnalysis.contentGaps.length > 0 && (
                   <div className="rounded-xl border border-th-border bg-th-card p-4 shadow-sm">
                     <div className="mb-2 text-sm font-semibold text-th-text">
-                      🔍 Content Gaps
+                      <Search size={17} className="inline-block align-middle" /> Content Gaps
                     </div>
                     <ul className="space-y-1">
                       {s.llmAnalysis.contentGaps.map((gap, i) => (
@@ -900,7 +896,7 @@ export function SROAnalysisTab({
                 {s.llmAnalysis.competitorInsights.length > 0 && (
                   <div className="rounded-xl border border-th-border bg-th-card p-4 shadow-sm">
                     <div className="mb-2 text-sm font-semibold text-th-text">
-                      🏆 Competitor Insights
+                      <Trophy size={17} className="inline-block align-middle" /> Competitor Insights
                     </div>
                     <ul className="space-y-1">
                       {s.llmAnalysis.competitorInsights.map((insight, i) => (
@@ -922,7 +918,7 @@ export function SROAnalysisTab({
           {s.targetPage && !s.targetPage.error && (
             <div className="rounded-xl border border-th-border bg-th-card p-4 shadow-sm">
               <div className="mb-2 text-sm font-semibold text-th-text">
-                📄 Target Page
+                <File size={17} className="inline-block align-middle" /> Target Page
               </div>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <Stat label="Title" value={s.targetPage.title || "—"} />
@@ -944,7 +940,7 @@ export function SROAnalysisTab({
       {/* Empty state */}
       {s.stage === "idle" && !s.llmAnalysis && (
         <div className="rounded-xl border border-th-border bg-th-card-alt p-8 text-center">
-          <div className="text-2xl mb-2">🎯</div>
+          <div className="text-2xl mb-2"><Target size={17} className="inline-block align-middle" /></div>
           <div className="text-sm font-medium text-th-text mb-1">
             Selection Rate Optimization
           </div>

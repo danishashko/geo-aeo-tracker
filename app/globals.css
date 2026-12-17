@@ -2,51 +2,63 @@
 
 /* ═══════════════════════════════════════════════════
    LIGHT THEME (default)
-   Inspired by Promptwatch — clean, professional
    ═══════════════════════════════════════════════════ */
 :root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  color-scheme: light;
+  --bg: #f6f8f9;
+  --card: #fff;
+  --ink: #101e25;
+  --sub: #586975;
+  --line: #e0e6e9;
+  --mut: #f8fafb;
+  --green: #007553;
+  --a: #009f79;
+  --pos: #def8ee;
+  --neg: #fff0ed;
+  --red: #bc3e2e;
+
+  --background: var(--bg);
+  --foreground: var(--ink);
 
   /* Surfaces */
-  --th-bg: #f1f5f9;
-  --th-card: #ffffff;
-  --th-card-alt: #f8fafc;
-  --th-card-hover: #f1f5f9;
-  --th-sidebar: #ffffff;
-  --th-inset: #f1f5f9;
+  --th-bg: var(--bg);
+  --th-card: var(--card);
+  --th-card-alt: var(--mut);
+  --th-card-hover: var(--bg);
+  --th-sidebar: var(--card);
+  --th-inset: var(--bg);
 
   /* Text */
-  --th-text: #0f172a;
-  --th-text-secondary: #475569;
-  --th-text-muted: #94a3b8;
-  --th-text-accent: #2563eb;
-  --th-text-inverse: #ffffff;
+  --th-text: var(--ink);
+  --th-text-secondary: var(--sub);
+  --th-text-muted: var(--sub);
+  --th-text-accent: var(--green);
+  --th-text-inverse: var(--card);
 
   /* Borders */
-  --th-border: #e2e8f0;
-  --th-border-subtle: #f1f5f9;
-  --th-ring: rgba(59, 130, 246, 0.25);
+  --th-border: var(--line);
+  --th-border-subtle: var(--line);
+  --th-ring: rgba(0, 150, 110, 0.25);
 
   /* Accent */
-  --th-accent: #3b82f6;
-  --th-accent-hover: #2563eb;
-  --th-accent-soft: rgba(59, 130, 246, 0.08);
-  --th-accent-muted: rgba(59, 130, 246, 0.15);
+  --th-accent: var(--green);
+  --th-accent-hover: #005c44;
+  --th-accent-soft: var(--pos);
+  --th-accent-muted: rgba(0, 150, 110, 0.15);
 
   /* Brand highlight */
-  --th-brand-bg: rgba(59, 130, 246, 0.1);
-  --th-brand-text: #2563eb;
+  --th-brand-bg: var(--pos);
+  --th-brand-text: var(--green);
   --th-competitor-bg: rgba(234, 88, 12, 0.1);
   --th-competitor-text: #ea580c;
 
   /* Status */
-  --th-success: #22c55e;
-  --th-success-soft: rgba(34, 197, 94, 0.1);
+  --th-success: var(--green);
+  --th-success-soft: var(--pos);
   --th-warning: #eab308;
   --th-warning-soft: rgba(234, 179, 8, 0.1);
-  --th-danger: #ef4444;
-  --th-danger-soft: rgba(239, 68, 68, 0.1);
+  --th-danger: var(--red);
+  --th-danger-soft: var(--neg);
 
   /* Shadows */
   --th-shadow: 0 1px 3px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04);
@@ -56,10 +68,10 @@
   --th-border-hover: #cbd5e1;
 
   /* Chart */
-  --th-chart-line: #3b82f6;
+  --th-chart-line: var(--a);
   --th-chart-grid: rgba(0, 0, 0, 0.06);
-  --th-chart-dot: #2563eb;
-  --th-chart-axis: #64748b;
+  --th-chart-dot: var(--green);
+  --th-chart-axis: var(--sub);
 
   /* Score ring bg */
   --th-score-ring-bg: #e2e8f0;
@@ -70,55 +82,67 @@
 
 /* ═══════════════════════════════════════════════════
    DARK THEME
-   Refined navy palette — no neon, softer blues
    ═══════════════════════════════════════════════════ */
 .dark {
-  --background: #0b1121;
-  --foreground: #e2e8f0;
+  color-scheme: dark;
+  --bg: #0a141a;
+  --card: #12232c;
+  --ink: #edf7f8;
+  --sub: #afbec6;
+  --line: #2c4048;
+  --mut: #172b34;
+  --green: #65edbf;
+  --a: #37d6aa;
+  --pos: #143d38;
+  --neg: #472c2b;
+  --red: #ffa897;
 
-  --th-bg: #0b1121;
-  --th-card: #111827;
-  --th-card-alt: #0f172a;
-  --th-card-hover: #1e293b;
-  --th-sidebar: #0f172a;
-  --th-inset: #0d1424;
+  --background: var(--bg);
+  --foreground: var(--ink);
 
-  --th-text: #e2e8f0;
-  --th-text-secondary: #94a3b8;
-  --th-text-muted: #64748b;
-  --th-text-accent: #60a5fa;
-  --th-text-inverse: #0f172a;
+  --th-bg: var(--bg);
+  --th-card: var(--card);
+  --th-card-alt: var(--mut);
+  --th-card-hover: var(--bg);
+  --th-sidebar: var(--card);
+  --th-inset: var(--bg);
 
-  --th-border: #1e293b;
-  --th-border-subtle: rgba(30, 41, 59, 0.6);
-  --th-ring: rgba(96, 165, 250, 0.25);
+  --th-text: var(--ink);
+  --th-text-secondary: var(--sub);
+  --th-text-muted: var(--sub);
+  --th-text-accent: var(--green);
+  --th-text-inverse: var(--bg);
 
-  --th-accent: #3b82f6;
-  --th-accent-hover: #60a5fa;
-  --th-accent-soft: rgba(59, 130, 246, 0.12);
-  --th-accent-muted: rgba(59, 130, 246, 0.2);
+  --th-border: var(--line);
+  --th-border-subtle: var(--line);
+  --th-ring: rgba(84, 240, 187, 0.25);
 
-  --th-brand-bg: rgba(96, 165, 250, 0.12);
-  --th-brand-text: #60a5fa;
+  --th-accent: var(--green);
+  --th-accent-hover: #89fbd6;
+  --th-accent-soft: var(--pos);
+  --th-accent-muted: rgba(0, 150, 110, 0.2);
+
+  --th-brand-bg: var(--pos);
+  --th-brand-text: var(--green);
   --th-competitor-bg: rgba(251, 146, 60, 0.12);
   --th-competitor-text: #fb923c;
 
-  --th-success: #34d399;
-  --th-success-soft: rgba(52, 211, 153, 0.12);
+  --th-success: var(--green);
+  --th-success-soft: var(--pos);
   --th-warning: #fbbf24;
   --th-warning-soft: rgba(251, 191, 36, 0.12);
-  --th-danger: #f87171;
-  --th-danger-soft: rgba(248, 113, 113, 0.12);
+  --th-danger: var(--red);
+  --th-danger-soft: var(--neg);
 
   --th-shadow: 0 1px 3px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.2);
   --th-shadow-lg: 0 4px 12px rgba(0, 0, 0, 0.4);
 
   --th-border-hover: #334155;
 
-  --th-chart-line: #60a5fa;
+  --th-chart-line: var(--a);
   --th-chart-grid: rgba(148, 163, 184, 0.1);
-  --th-chart-dot: #3b82f6;
-  --th-chart-axis: #94a3b8;
+  --th-chart-dot: var(--green);
+  --th-chart-axis: var(--sub);
 
   --th-score-ring-bg: #1e293b;
   --th-scrollbar: rgba(148, 163, 184, 0.15);
@@ -213,13 +237,13 @@ body {
   background: var(--th-accent);
   color: var(--th-text-inverse);
   border: 1px solid var(--th-accent);
-  box-shadow: 0 1px 3px rgba(59, 130, 246, 0.25);
+  box-shadow: 0 1px 3px rgba(0, 135, 102, 0.16);
   font-weight: 500;
   transition: background-color 0.15s, box-shadow 0.15s;
 }
 .bd-btn-primary:hover {
   background: var(--th-accent-hover);
-  box-shadow: 0 2px 6px rgba(59, 130, 246, 0.35);
+  box-shadow: 0 2px 6px rgba(0, 135, 102, 0.24);
 }
 
 .bd-input {

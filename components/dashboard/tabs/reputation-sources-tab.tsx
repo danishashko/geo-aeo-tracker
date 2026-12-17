@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import type { ScrapeRun } from "@/components/dashboard/types";
+import { EngineLogo } from "../analytics/controls";
 import { ALL_PROVIDERS, PROVIDER_LABELS, type Provider } from "@/components/dashboard/types";
 import type { RunDelta } from "@/components/dashboard/types";
 import { stripMarkdown } from "@/lib/shared/strip-markdown";
@@ -134,24 +135,10 @@ function SentimentBadge({ sentiment }: { sentiment: string }) {
   );
 }
 
-const PROVIDER_COLORS: Record<Provider, string> = {
-  chatgpt: "#10a37f",
-  perplexity: "#1ba1e3",
-  copilot: "#7c5bbf",
-  gemini: "#4285f4",
-  google_ai: "#ea4335",
-};
-
-function ProviderBadge({ provider }: { provider: Provider }) {
-  const bg = PROVIDER_COLORS[provider] ?? "#4285f4";
-  return (
-    <span
-      className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold"
-      style={{ backgroundColor: bg + "22", color: bg, border: `1px solid ${bg}44` }}
-    >
-      {PROVIDER_LABELS[provider] ?? provider}
-    </span>
-  );
+function ProviderBadge({provider}:{provider:Provider}) {
+  return <span className="inline-flex items-center gap-2 text-xs font-medium text-th-text">
+    <EngineLogo id={provider} size={16}/>{PROVIDER_LABELS[provider]??provider}
+  </span>;
 }
 
 function ModelResponseCard({
@@ -179,14 +166,14 @@ function ModelResponseCard({
   const uniqueSources = [...new Set(run.sources)];
 
   return (
-    <div className="group relative rounded-lg border border-th-border bg-th-card">
+    <div className="group relative wrap-anywhere rounded-lg border border-th-border bg-th-card">
       {/* Header */}
       <button
         onClick={() => setExpanded(!expanded)}
-        className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-th-card-hover"
+        className="flex w-full flex-wrap items-center gap-2 px-3 pr-9 py-3 text-left hover:bg-th-card-hover"
       >
         <ProviderBadge provider={run.provider} />
-        <div className="flex flex-1 items-center gap-3">
+        <div className="order-last flex basis-full flex-wrap items-center gap-2 sm:order-none sm:flex-1 sm:min-w-48">
           <span className="text-xs text-th-text-muted">
             Score: <span className="font-semibold text-th-text">{run.visibilityScore}</span>/100
           </span>
@@ -209,7 +196,7 @@ function ModelResponseCard({
             </span>
           )}
         </div>
-        <span className="text-xs text-th-text-muted">{run.createdAt.slice(0, 10)}</span>
+        <span className="text-xs text-th-text-muted">{run.country && `${run.country} · `}{run.createdAt.slice(0, 10)}</span>
         <span className="text-xs text-th-text-muted">{expanded ? "▲" : "▼"}</span>
       </button>
       {onDelete && (
@@ -218,7 +205,7 @@ function ModelResponseCard({
             e.stopPropagation();
             if (window.confirm("Delete this response? This cannot be undone.")) onDelete();
           }}
-          className="absolute right-2 top-2 rounded p-1 text-th-text-muted opacity-0 transition-opacity hover:bg-th-danger-soft hover:text-th-danger group-hover:opacity-100"
+          className="absolute right-2 top-2 rounded p-1 text-th-text-muted opacity-0 transition-opacity hover:bg-th-danger-soft hover:text-th-danger group-hover:opacity-100 focus:opacity-100"
           title="Delete this response"
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
@@ -285,7 +272,7 @@ function ModelResponseCard({
                     href={source}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-block max-w-[300px] truncate rounded-md border border-th-border bg-th-card-alt px-2 py-1 text-xs text-th-text-accent hover:text-th-accent"
+                    className="inline-block max-w-full truncate rounded-md border border-th-border bg-th-card-alt px-2 py-1 text-xs text-th-text-accent hover:text-th-accent"
                     title={source}
                   >
                     {source}
@@ -387,8 +374,8 @@ export function ReputationSourcesTab({
 
   // Build a lookup map of deltas by prompt+provider
   const deltaMap = useMemo(() => {
-    const m = new Map<string, number>();
-    runDeltas.forEach((d) => m.set(`${d.prompt}|||${d.provider}`, d.delta));
+    const m = new Map<ScrapeRun, number>();
+    runDeltas.forEach((d) => m.set(d.currentRun, d.delta));
     return m;
   }, [runDeltas]);
 
@@ -511,7 +498,7 @@ export function ReputationSourcesTab({
 
           // Compute group-level average delta
           const groupDeltas = groupRuns
-            .map((r) => deltaMap.get(`${r.prompt}|||${r.provider}`))
+            .map((r) => deltaMap.get(r))
             .filter((d): d is number => d != null);
           const avgDelta = groupDeltas.length > 0
             ? Math.round(groupDeltas.reduce((a, b) => a + b, 0) / groupDeltas.length)
@@ -562,7 +549,7 @@ export function ReputationSourcesTab({
                       run={run}
                       brandTerms={brandTerms}
                       competitorTerms={competitorTerms}
-                      delta={deltaMap.get(`${run.prompt}|||${run.provider}`) ?? null}
+                      delta={deltaMap.get(run) ?? null}
                       onDelete={onDeleteRun ? () => {
                         const origIdx = runs.indexOf(run);
                         if (origIdx !== -1) onDeleteRun(origIdx);

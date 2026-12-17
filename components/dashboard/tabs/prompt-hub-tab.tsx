@@ -56,18 +56,18 @@ export function PromptHubTab({
   return (
     <div className="space-y-4">
       <div className="rounded-xl border border-th-border bg-th-card-alt p-4">
-        <div className="mb-2 flex items-center justify-between">
+        <div className="mb-2 flex flex-wrap gap-2 items-center justify-between">
           <div className="text-sm font-medium uppercase tracking-wider text-th-text-muted">
             Tracking Prompt Library
           </div>
           {customPrompts.length > 0 && (
             <button
-              disabled={busy}
+              disabled={busy || activeProviderCount === 0}
               onClick={onBatchRunAll}
               className="bd-btn-primary rounded-lg px-3 py-1.5 text-sm disabled:opacity-60"
               title={`Run all ${customPrompts.length} prompts × ${activeProviderCount} model${activeProviderCount > 1 ? "s" : ""}`}
             >
-              ▶ Run All ({customPrompts.length} × {activeProviderCount})
+              Run all ({customPrompts.length} × {activeProviderCount})
             </button>
           )}
         </div>
@@ -143,7 +143,7 @@ export function PromptHubTab({
               key={`${item.text}-${index}`}
               className="rounded-lg border border-th-border bg-th-card p-3"
             >
-              <div className="mb-2 line-clamp-3 text-th-text">{interpolateBrand(item.text)}</div>
+              <div className="mb-2 wrap-anywhere text-th-text">{interpolateBrand(item.text)}</div>
 
               {/* Tags row */}
               <div className="mb-2 flex flex-wrap items-center gap-1.5">
@@ -176,8 +176,9 @@ export function PromptHubTab({
                 </div>
               </div>
 
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <button
+                  disabled={busy || activeProviderCount === 0}
                   onClick={() => onRunPrompt(interpolateBrand(item.text))}
                   className="bd-btn-primary rounded-md px-3 py-1.5 text-xs"
                 >

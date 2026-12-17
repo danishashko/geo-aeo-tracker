@@ -1,10 +1,16 @@
 import type { Metadata } from "next";
-import { Inter, JetBrains_Mono } from "next/font/google";
+import { Inter, JetBrains_Mono, Manrope } from "next/font/google";
 import "./globals.css";
 import { siteOrigin } from "@/lib/agent-discovery";
 
 const inter = Inter({
   variable: "--font-inter",
+  subsets: ["latin"],
+  display: "swap",
+});
+
+const manrope = Manrope({
+  variable: "--font-manrope",
   subsets: ["latin"],
   display: "swap",
 });
@@ -16,14 +22,14 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 const description =
-  "Open-source, self-hosted dashboard that tracks how ChatGPT, Perplexity, Gemini and Google AI Mode mention your brand. Bring your own API keys and keep your data in your browser.";
+  "Track brand mentions, competitors and citations in ChatGPT, Gemini and Google AI Mode. Try 107 sample answers for free. Live tracking uses your own API keys.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteOrigin()),
-  title: "GEO/AEO Tracker: open-source AI visibility tracker",
+  title: "Free Prompt Tracker for AI Search | GEO/AEO Tracker",
   description,
   openGraph: {
-    title: "GEO/AEO Tracker: open-source AI visibility tracker",
+    title: "Free Prompt Tracker for AI Search | GEO/AEO Tracker",
     description,
     type: "website",
     url: "/",
@@ -46,7 +52,7 @@ export default function RootLayout({
       </head>
       <body
         suppressHydrationWarning
-        className={`${inter.variable} ${jetbrainsMono.variable} antialiased`}
+        className={`${inter.variable} ${manrope.variable} ${jetbrainsMono.variable} antialiased`}
       >
         {children}
       </body>

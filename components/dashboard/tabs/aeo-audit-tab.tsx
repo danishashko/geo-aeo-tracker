@@ -1,3 +1,4 @@
+import { Search, Blocks, FileText, Settings2, Monitor, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import type { AuditReport, AuditCheck } from "@/components/dashboard/types";
 
@@ -10,13 +11,13 @@ type AeoAuditTabProps = {
 
 const CATEGORY_META: Record<
   AuditCheck["category"],
-  { label: string; icon: string; color: string }
+  { label: string; icon: LucideIcon; color: string }
 > = {
-  discovery: { label: "Discovery", icon: "🔍", color: "var(--th-accent)" },
-  structure: { label: "Structure & Schema", icon: "🏗️", color: "#8b5cf6" },
-  content: { label: "Content Quality", icon: "📝", color: "var(--th-success)" },
-  technical: { label: "Technical", icon: "⚙️", color: "var(--th-warning)" },
-  rendering: { label: "Server-Side Rendering", icon: "🖥️", color: "#ec4899" },
+  discovery: { label: "Discovery", icon: Search, color: "var(--th-accent)" },
+  structure: { label: "Structure & Schema", icon: Blocks, color: "#8b5cf6" },
+  content: { label: "Content Quality", icon: FileText, color: "var(--th-success)" },
+  technical: { label: "Technical", icon: Settings2, color: "var(--th-warning)" },
+  rendering: { label: "Server-Side Rendering", icon: Monitor, color: "#ec4899" },
 };
 
 function ScoreRing({ score }: { score: number }) {
@@ -26,7 +27,7 @@ function ScoreRing({ score }: { score: number }) {
   const color =
     score >= 80 ? "var(--th-success)" : score >= 50 ? "var(--th-warning)" : "var(--th-danger)";
   return (
-    <div className="relative flex items-center justify-center" style={{ width: 110, height: 110 }}>
+    <div className="relative flex shrink-0 items-center justify-center" style={{ width: 110, height: 110 }}>
       <svg width="110" height="110" viewBox="0 0 110 110">
         <circle cx="55" cy="55" r={r} fill="none" stroke="var(--th-score-ring-bg)" strokeWidth="8" />
         <circle
@@ -56,12 +57,12 @@ function CheckRow({ check }: { check: AuditCheck }) {
     <div className="rounded-lg border border-th-border bg-th-card-alt">
       <button
         onClick={() => setOpen(!open)}
-        className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm hover:bg-th-card-hover transition-colors"
+        className="flex w-full flex-wrap items-center gap-2 px-4 py-2.5 text-left text-sm hover:bg-th-card-hover transition-colors"
       >
         <span className={check.pass ? "text-th-success" : "text-th-danger"}>
           {check.pass ? "✓" : "✗"}
         </span>
-        <span className="flex-1 font-medium text-th-text">{check.label}</span>
+        <span className="flex-1 basis-24 font-medium text-th-text">{check.label}</span>
         <span className="rounded-md bg-th-card-hover px-2 py-0.5 text-xs text-th-text-secondary">
           {check.value}
         </span>
@@ -91,14 +92,14 @@ export function AeoAuditTab({
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 wrap-anywhere">
       {/* ── Input bar ────────────────────────────── */}
-      <div className="flex gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row">
         <input
           value={auditUrl}
           onChange={(e) => onAuditUrlChange(e.target.value)}
           placeholder="https://example.com"
-          className="bd-input flex-1 rounded-lg p-2.5 text-sm"
+          className="bd-input min-w-0 flex-1 rounded-lg p-2.5 text-sm"
         />
         <button
           onClick={onRunAudit}
@@ -110,9 +111,9 @@ export function AeoAuditTab({
 
       {/* ── Results ──────────────────────────────── */}
       {auditReport && (
-        <div className="space-y-4">
+        <div className="space-y-4 wrap-anywhere">
           {/* Score header */}
-          <div className="flex items-center gap-6 rounded-xl border border-th-border bg-th-card p-5 shadow-sm">
+          <div className="flex flex-col sm:flex-row items-center gap-4 rounded-xl border border-th-border bg-th-card p-5 shadow-sm">
             <ScoreRing score={auditReport.score ?? 0} />
             <div>
               <div className="text-lg font-semibold text-th-text">
@@ -136,7 +137,7 @@ export function AeoAuditTab({
                       className="inline-flex items-center gap-1 rounded-full border border-th-border bg-th-card-alt px-2.5 py-1 text-xs font-medium"
                       style={{ color: meta.color }}
                     >
-                      {meta.icon} {meta.label}: {passed}/{group.length}
+                      <meta.icon size={15} className="shrink-0"/> {meta.label}: {passed}/{group.length}
                     </span>
                   );
                 })}
@@ -155,7 +156,7 @@ export function AeoAuditTab({
                   className="mb-2 flex items-center gap-2 text-sm font-semibold"
                   style={{ color: meta.color }}
                 >
-                  {meta.icon} {meta.label}
+                  <meta.icon size={15} className="shrink-0"/> {meta.label}
                 </h3>
                 <div className="space-y-1.5">
                   {group.map((check) => (

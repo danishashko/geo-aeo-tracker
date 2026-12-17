@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 
+import {BookOpen,Settings2,MessageSquareText,Users,Compass,MessagesSquare,ChartSpline,Link2,Boxes,ScanSearch,ChartNoAxesCombined,FlaskConical,Timer,Building2,Target,Bot,Lock,Radio,KeyRound,type LucideIcon} from "lucide-react";
+
 type DocSection = {
   id: string;
   title: string;
-  icon: string;
+  icon: LucideIcon;
   content: string[];
 };
 
@@ -13,9 +15,9 @@ const sections: DocSection[] = [
   {
     id: "overview",
     title: "Overview",
-    icon: "📖",
+    icon: BookOpen,
     content: [
-      "The GEO/AEO Tracker is a local-first, open-source intelligence dashboard that monitors how your brand appears across AI models — ChatGPT, Perplexity, Gemini and Google AI Mode.",
+      "GEO/AEO Tracker is a free prompt tracker for ChatGPT, Gemini and Google AI Mode. Live checks use your Bright Data account.",
       "All data is stored in your browser (localStorage + IndexedDB). Nothing leaves your machine unless you explicitly trigger a scrape or analysis via the configured API.",
       "Key capabilities: multi-model brand tracking, visibility scoring, sentiment analysis, citation discovery, competitor battlecards, AEO site audits, and automation templates.",
     ],
@@ -23,7 +25,7 @@ const sections: DocSection[] = [
   {
     id: "project-settings",
     title: "Project Settings",
-    icon: "⚙️",
+    icon: Settings2,
     content: [
       "Configure your brand identity: name, aliases, website URL, industry, target keywords, and a short description.",
       "This context is injected into every AI prompt so that analysis stays relevant to your business.",
@@ -34,7 +36,7 @@ const sections: DocSection[] = [
   {
     id: "prompt-hub",
     title: "Prompt Hub",
-    icon: "💬",
+    icon: MessageSquareText,
     content: [
       "Build a library of tracking prompts. Use {brand} as a placeholder — it will be replaced with your brand name at runtime.",
       "Run a single prompt against all active models, or batch-run your entire library in one click.",
@@ -45,7 +47,7 @@ const sections: DocSection[] = [
   {
     id: "persona-fanout",
     title: "Persona Fan-Out",
-    icon: "👥",
+    icon: Users,
     content: [
       "Write one core query and define a list of personas (CMO, SEO Lead, Founder, etc.).",
       "The system generates persona-specific prompt variants automatically.",
@@ -56,7 +58,7 @@ const sections: DocSection[] = [
   {
     id: "niche-explorer",
     title: "Niche Explorer",
-    icon: "🔍",
+    icon: Compass,
     content: [
       "Enter your niche or product category and generate high-intent search queries that real buyers would type into AI assistants.",
       "Queries are AI-generated and focus on informational, comparison, and decision-stage intent.",
@@ -67,7 +69,7 @@ const sections: DocSection[] = [
   {
     id: "responses",
     title: "Responses",
-    icon: "📝",
+    icon: MessagesSquare,
     content: [
       "Browse all collected AI model responses grouped by prompt.",
       "Each response shows: provider badge, visibility score (0–100), sentiment tag, brand/competitor highlights, and cited sources.",
@@ -79,18 +81,18 @@ const sections: DocSection[] = [
   {
     id: "visibility-analytics",
     title: "Visibility Analytics",
-    icon: "📊",
+    icon: ChartSpline,
     content: [
       "Track your brand's average visibility score over time with a trend line chart.",
-      "The chart plots daily average visibility % across all prompts and models.",
+      "Filter by country, engine and date. Select visibility, mentions or sources to change the chart.",
       "Summary cards show overall average visibility, and sentiment distribution (positive, neutral, negative, not-mentioned).",
-      "Export all run data or trend data as CSV for external analysis.",
+      "Open a prompt change to compare both answers. By default, their countries must match. Export filtered answers as CSV or choose JSON for CLI. Run geo-aeo-tracker report --file answers.json with the downloaded file.",
     ],
   },
   {
     id: "citations",
     title: "Citations",
-    icon: "🔗",
+    icon: Link2,
     content: [
       "Analyze which URLs and domains AI models cite most frequently in their responses.",
       "Browse a ranked table of top cited domains, search by URL or domain, sort by citations/pages/prompts/alphabetical.",
@@ -103,7 +105,7 @@ const sections: DocSection[] = [
   {
     id: "battlecards",
     title: "Competitor Battlecards",
-    icon: "🏆",
+    icon: Boxes,
     content: [
       "Enter competitor names (comma-separated) and generate AI-powered battlecards.",
       "Each battlecard includes: sentiment, summary, strengths, weaknesses, pricing insights, AI visibility notes, and key differentiators.",
@@ -114,7 +116,7 @@ const sections: DocSection[] = [
   {
     id: "aeo-audit",
     title: "AEO Audit",
-    icon: "✅",
+    icon: ScanSearch,
     content: [
       "Enter any URL to run an Answer Engine Optimization audit.",
       "Checks include: llms.txt presence, schema/structured data signals, BLUF (Bottom Line Up Front) content clarity, and technical readiness.",
@@ -125,23 +127,23 @@ const sections: DocSection[] = [
   {
     id: "sro-analysis",
     title: "SRO Analysis",
-    icon: "📡",
+    icon: ChartNoAxesCombined,
     content: [
       "Search Result Optimization (SRO) runs a 5-stage analysis pipeline for any URL + keyword combination. Gemini Grounding (whether Gemini cites your page in its grounding metadata) runs only through the /api/bulk-sro endpoint and shows as skipped here.",
-      "Stage 1 — Cross-Platform Citations: scrapes 4 AI platforms (ChatGPT, Perplexity, Gemini, Google AI) to see which cite your URL.",
+      "Stage 1 — Cross-Platform Citations: checks ChatGPT, Gemini and Google AI Mode to see which cite your URL.",
       "Stage 2 — SERP Data: fetches real organic search results to find your ranking position and top competitors.",
       "Stage 3 — Page Scraping: scrapes your target page + top competitor pages for content comparison.",
       "Stage 4 — Site Context: extracts key information from your homepage for context-aware recommendations.",
       "Stage 5 — LLM Analysis: a large language model synthesizes all gathered data into an SRO Score (0–100), actionable recommendations, content gaps, and competitor insights.",
       "Results include: overall score ring, platform citation grid, SERP ranking table, prioritized recommendations with action items, content gaps, and competitor insights.",
       "The SRO tab stays mounted in the background — you can switch to other tabs while the analysis runs without losing progress.",
-      "Note: The Platform Citations stage can take several minutes as it polls Bright Data for results across all 4 AI platforms.",
+      "Note: The Platform Citations stage can take several minutes as it polls Bright Data for results across the eligible engines.",
     ],
   },
   {
     id: "rank-signal",
     title: "Rank Signal",
-    icon: "🧪",
+    icon: FlaskConical,
     content: [
       "Rank Signal sits in the SRO tab after an analysis runs. It is a pairwise preference proxy, next to the SRO score's live grounding share. Method after DEJAN AI's Rank Signal (dejan.ai/optimizer-sample).",
       "Passages come from your page and the top 3 competitors; when that gives fewer than 40, the rest of the SERP top 10 is scraped to top the pool up to 60. One trial: a passage is edited into two versions that differ only in one text feature (with / without). A judge model sees the query and both versions, without URLs, and picks one. A win means it picked the version with the feature.",
@@ -155,7 +157,7 @@ const sections: DocSection[] = [
   {
     id: "automation",
     title: "Automation",
-    icon: "⚡",
+    icon: Timer,
     content: [
       "Store deployment-ready scheduling templates for recurring prompt runs.",
       "Cron expression editor for Vercel Cron or server-side scheduling.",
@@ -166,7 +168,7 @@ const sections: DocSection[] = [
   {
     id: "workspaces",
     title: "Multi-Brand Workspaces",
-    icon: "🏢",
+    icon: Building2,
     content: [
       "Create separate workspaces for each brand or client you track.",
       "Each workspace has its own settings, prompts, runs, and data — fully isolated.",
@@ -177,7 +179,7 @@ const sections: DocSection[] = [
   {
     id: "scoring",
     title: "Visibility Scoring",
-    icon: "🎯",
+    icon: Target,
     content: [
       "Each AI response is scored 0–100 based on how prominently your brand appears:",
       "• Brand mentioned at all → +30 points",
@@ -191,25 +193,25 @@ const sections: DocSection[] = [
   {
     id: "models",
     title: "Supported AI Models",
-    icon: "🤖",
+    icon: Bot,
     content: [
-      "The tracker supports 4 AI engines via Bright Data's Scraper API:",
+      "Live checks use Bright Data. Open Engine coverage to check a country.",
       "• ChatGPT — OpenAI's conversational model",
-      "• Perplexity — Search-focused AI with real-time citations",
+      "• Perplexity is paused. Saved answers remain visible.",
       "• Gemini — Google's multimodal AI",
       "• Google AI — Google AI Mode answers",
-      "Toggle models on/off in the toolbar. Run prompts across any combination simultaneously.",
+      "Choose engines and a country in Prompt hub. If a job is still pending, use Check again to retrieve it without submitting another prompt.",
       "Copilot and Grok are not offered: Bright Data no longer runs a Copilot scraper, and its Grok scraper has been unavailable since June 2026. Check docs.brightdata.com/release-notes for engine outages.",
     ],
   },
   {
     id: "data-privacy",
     title: "Data & Privacy",
-    icon: "🔒",
+    icon: Lock,
     content: [
       "All data is stored locally in your browser using localStorage and IndexedDB.",
       "No data is sent to any server except when you explicitly run a scrape (via Bright Data API) or an analysis (via your configured LLM API).",
-      "You can export all data as CSV from the Analytics tab.",
+      "You can export all data as CSV from Overview.",
       "Use the Reset Data button in Project Settings to permanently delete all stored data for the active workspace.",
       "BYOK (Bring Your Own Key) architecture — you provide your own API keys.",
     ],
@@ -217,17 +219,17 @@ const sections: DocSection[] = [
   {
     id: "api-routes",
     title: "API Routes",
-    icon: "🛰️",
+    icon: Radio,
     content: [
       "The tracker exposes 12 API routes under /api/:",
-      "• POST /api/scrape — Query AI models via Bright Data AI Scrapers. Accepts provider, prompt, and requireSources. Returns structured AI responses with brand analysis.",
+      "• POST /api/scrape returns an answer or a pending request (HTTP 202). Resend the original prompt, provider and country with the returned resumeToken to check its status.",
       "• POST /api/analyze — OpenRouter LLM inference for battlecards, niche queries, and persona generation. Runs on the Node.js runtime.",
       "• POST /api/audit — AEO site audit. Crawls a URL and checks for llms.txt, Schema.org, BLUF density, heading structure, and more.",
       "• POST /api/sro-analyze — Final SRO analysis. Takes all gathered data (grounding, platforms, SERP, scraped pages, site context) and returns an overall SRO score with recommendations.",
       "• POST /api/serp — Fetches organic SERP results via Bright Data SERP API for a given keyword.",
       "• POST /api/site-context — Scrapes a homepage and extracts key context (meta info, headings, key phrases) for SRO analysis.",
       "• POST /api/unlocker — Scrapes one or multiple URLs via Bright Data Web Unlocker. Supports single url or batch urls mode.",
-      "• POST /api/brightdata-platforms — Polls 4 AI platforms via Bright Data dataset API to check for brand citations.",
+      "• POST /api/brightdata-platforms — Polls eligible AI platforms via Bright Data dataset API to check for brand citations.",
       "• POST /api/bulk-sro — SSE streaming endpoint for running SRO analysis across multiple keywords at once.",
       "• POST /api/rank-signal — SSE streaming endpoint for Rank Signal. Runs one signal's paired A/B trials on the scraped pages and streams progress, checkpoints and the result. GET returns the signal list and allowed judge models.",
       "• POST /api/mcp: remote MCP server (Streamable HTTP) with the tools list_engines, check_visibility, google_serp and audit_page. Off until MCP_TOKEN is set; clients send it as a Bearer token.",
@@ -238,14 +240,14 @@ const sections: DocSection[] = [
   {
     id: "environment",
     title: "Environment Setup",
-    icon: "🔑",
+    icon: KeyRound,
     content: [
       "The app requires 3 API keys in your .env file:",
       "• BRIGHT_DATA_KEY — Your Bright Data API token. Powers all AI scraping, SERP, Web Unlocker, and platform citation features.",
       "• OPENROUTER_KEY — Your OpenRouter API key. Used for LLM inference (battlecards, niche queries, SRO final analysis, site context extraction).",
       "• GEMINI_API_KEY — Your Google Gemini API key. Used for the Gemini Grounding stage of /api/bulk-sro.",
       "Additionally, 4 Bright Data dataset IDs can be set for the AI Scraper endpoints:",
-      "• BRIGHT_DATA_DATASET_CHATGPT, BRIGHT_DATA_DATASET_PERPLEXITY, BRIGHT_DATA_DATASET_GEMINI, BRIGHT_DATA_DATASET_GOOGLE_AI (all optional — public defaults ship with the app)",
+      "• BRIGHT_DATA_DATASET_CHATGPT, BRIGHT_DATA_DATASET_GEMINI, BRIGHT_DATA_DATASET_GOOGLE_AI (all optional — public defaults ship with the app)",
       "Optional zone overrides: BRIGHT_DATA_SERP_ZONE (default: serp_api1), BRIGHT_DATA_UNLOCKER_ZONE (default: web_unlocker1).",
       "• RANK_SIGNAL_JUDGE_MODEL — Rank Signal judge model (default: google/gemini-3.6-flash).",
       "• RANK_SIGNAL_REWRITE_MODEL — model that builds the with/without pairs (default: OPENROUTER_MODEL, then google/gemini-3.5-flash).",
@@ -299,7 +301,7 @@ export function DocumentationTab() {
                   : "text-th-text-secondary hover:bg-th-card-hover hover:text-th-text"
               }`}
             >
-              <span className="text-sm">{section.icon}</span>
+              <section.icon size={16} className="shrink-0" />
               <span className="truncate">{section.title}</span>
             </button>
           ))}
@@ -311,7 +313,7 @@ export function DocumentationTab() {
         {current ? (
           <div>
             <div className="mb-4 flex items-center gap-3">
-              <span className="text-2xl">{current.icon}</span>
+              <current.icon size={21} className="text-th-text-accent" />
               <h2 className="text-lg font-semibold text-th-text">
                 {current.title}
               </h2>

@@ -7,6 +7,7 @@ All notable changes to GEO/AEO Tracker are documented here.
 ## [Unreleased]
 
 - Optional `SPICRAWL_API_KEY`: when `BRIGHT_DATA_KEY` is not set, `/api/unlocker`, `/api/site-context` and the page reads in `/api/bulk-sro` fetch pages through Spicrawl. AI answer tracking, SERP and demo mode still depend on `BRIGHT_DATA_KEY`.
+- With that key, a new Spicrawl Tools tab, CLI commands and MCP tools: site check, cited pages, page alerts and brand profile.
 
 ---
 

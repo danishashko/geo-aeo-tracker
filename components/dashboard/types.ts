@@ -209,6 +209,7 @@ export const tabs = [
   "Automation",
   "Engine coverage",
   "Documentation",
+  "Spicrawl Tools",
 ] as const;
 
 export type TabKey = (typeof tabs)[number];

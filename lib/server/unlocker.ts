@@ -1,10 +1,10 @@
 import { assertPublicHttpUrl } from "./ssrf";
 import type { ScrapedPage } from "./sro-types";
 import { fetchWithTimeout } from "./http";
+import { spicrawl } from "./spicrawl";
+import { UNREADABLE, isNearEmpty, pageTitle, stripLinks } from "./markdown";
 
 const API_URL = "https://api.brightdata.com/request";
-// Optional second page reader, used only when BRIGHT_DATA_KEY is not set.
-const SPICRAWL_URL = "https://api.spicrawl.com/v1/scrape";
 
 function extractDomain(url: string): string {
   try {
@@ -75,34 +75,26 @@ export async function scrapePage(url: string): Promise<ScrapedPage> {
   const zone = process.env.BRIGHT_DATA_UNLOCKER_ZONE || "web_unlocker1";
 
   try {
-    const response = await fetchWithTimeout(spicrawlKey ? SPICRAWL_URL : API_URL, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${spicrawlKey || apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(
-        spicrawlKey
-          ? // Whole page and no cached copy, to match what Web Unlocker returns.
-            {
-              url,
-              response_format: "markdown",
-              main_content_only: false,
-              cache: false,
-            }
-          : { zone, url, format: "raw", data_format: "markdown" },
-      ),
-    });
+    // Spicrawl is the optional second page reader. Its client names the key,
+    // credit or limit problem; a slow page can take longer than 30 seconds.
+    const response = spicrawlKey
+      ? await spicrawl("/v1/scrape", {
+          // Whole page and no cached copy, to match what Web Unlocker returns.
+          body: { url, response_format: "markdown", main_content_only: false, cache: false },
+          timeoutMs: 90_000,
+        })
+      : await fetchWithTimeout(API_URL, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ zone, url, format: "raw", data_format: "markdown" }),
+        });
 
     if (!response.ok) {
       const body = await response.text().catch(() => "");
-      console.error(
-        `[unlocker] ${spicrawlKey ? "Spicrawl" : "Bright Data"} ${response.status}: ${body.slice(0, 500)}`,
-      );
-      if (spicrawlKey && response.status === 429)
-        throw new Error(
-          "Spicrawl rate or daily scrape limit reached (HTTP 429). Try again later or check your Spicrawl plan.",
-        );
+      console.error(`[unlocker] Bright Data ${response.status}: ${body.slice(0, 500)}`);
       throw new Error(`Page fetch failed (HTTP ${response.status}).`);
     }
 
@@ -112,12 +104,13 @@ export async function scrapePage(url: string): Promise<ScrapedPage> {
       throw new Error(`Page fetch failed (HTTP ${siteStatus}).`);
 
     const markdown = await response.text();
+    if (spicrawlKey && isNearEmpty(markdown)) throw new Error(UNREADABLE);
 
     return {
       url,
       domain: extractDomain(url),
-      title: extractTitleFromMarkdown(markdown),
-      headings: extractHeadingsFromMarkdown(markdown),
+      title: spicrawlKey ? pageTitle(markdown) : extractTitleFromMarkdown(markdown),
+      headings: extractHeadingsFromMarkdown(spicrawlKey ? stripLinks(markdown) : markdown),
       wordCount: countWords(markdown),
       contentSnippet: getContentSnippet(markdown),
       fullText: markdown,

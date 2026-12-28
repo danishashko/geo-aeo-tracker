@@ -41,9 +41,9 @@ async function readCapped(res: Response): Promise<string> {
   return Buffer.concat(chunks).subarray(0, MAX_BODY_BYTES).toString("utf8");
 }
 
-async function tryFetch(
+export async function tryFetch(
   url: string,
-): Promise<{ ok: boolean; text: string; status: number }> {
+): Promise<{ ok: boolean; text: string; status: number; url?: string }> {
   let current = url;
   try {
     // Follow redirects manually so we can re-validate every hop — a public URL
@@ -66,7 +66,7 @@ async function tryFetch(
         continue;
       }
       const text = res.ok ? await readCapped(res) : "";
-      return { ok: res.ok, text, status: res.status };
+      return { ok: res.ok, text, status: res.status, url: current };
     }
     return { ok: false, text: "", status: 0 }; // too many redirects
   } catch {

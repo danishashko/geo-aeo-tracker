@@ -4,7 +4,7 @@ import { scrapePage } from "./unlocker";
 
 // An IP literal passes the SSRF check without a DNS lookup, so this stays offline.
 const PAGE = "https://93.184.216.34/post";
-const MD = "# Title\n\nSome words here.\n\n## Part two\n";
+const MD = "Title\n\n# Site name\n\nSome words here, enough of them to count as a page.\n\n## [Part two](https://a.example/)\n";
 
 type Sent = { url: string; auth: string; body: Record<string, unknown> };
 
@@ -72,7 +72,7 @@ test("Spicrawl request and response mapping", async () => {
   ]);
   assert.equal(page.error, undefined);
   assert.equal(page.title, "Title");
-  assert.deepEqual(page.headings, ["Title", "Part two"]);
+  assert.deepEqual(page.headings, ["Site name", "Part two"]);
   assert.equal(page.fullText, MD);
 });
 
@@ -84,8 +84,8 @@ test("Spicrawl still goes through the SSRF check", async () => {
 
 test("Spicrawl errors are mapped", async () => {
   const cases: [Response, RegExp][] = [
-    [new Response("{}", { status: 429 }), /daily scrape limit reached \(HTTP 429\)/],
-    [new Response("{}", { status: 401 }), /^Page fetch failed \(HTTP 401\)\.$/],
+    [new Response("{}", { status: 429 }), /^Spicrawl rate or daily limit reached\.$/],
+    [new Response("{}", { status: 401 }), /^Spicrawl rejected SPICRAWL_API_KEY\.$/],
     [
       new Response("Forbidden", { headers: { "x-target-status": "403" } }),
       /^Page fetch failed \(HTTP 403\)\.$/,
@@ -97,6 +97,18 @@ test("Spicrawl errors are mapped", async () => {
     assert.equal(page.fullText, "");
     assert.ok(!JSON.stringify([page, logs]).includes("secret-key"));
   }
+});
+
+test("a slow page gets 90 seconds", async (t) => {
+  const timeout = t.mock.method(AbortSignal, "timeout");
+  await read({ SPICRAWL_API_KEY: "sc" });
+  assert.equal(timeout.mock.calls[0].arguments[0], 90_000);
+});
+
+test("a page with almost no text is not a success", async () => {
+  const { page } = await read({ SPICRAWL_API_KEY: "sc" }, () => new Response("Shop\n\nLoading, please wait\n"));
+  assert.match(page.error ?? "", /^Could not read this page/);
+  assert.equal(page.wordCount, 0);
 });
 
 test("a malformed Spicrawl key is not quoted back", async () => {

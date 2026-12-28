@@ -121,6 +121,19 @@ engines that miss us, the competitors they name instead, and the top 3 fixes.
 - `skill --install` writes an [Agent Skill](https://github.com/danishashko/geo-aeo-tracker/blob/main/cli/skill/SKILL.md) to `~/.claude/skills/geo-aeo-tracker/` so Claude Code picks the CLI up whenever you ask about AI visibility. `--dir <folder>` writes it anywhere else.
 - The package ships [`llms.txt`](https://github.com/danishashko/geo-aeo-tracker/blob/main/cli/llms.txt) with the rules agents should follow.
 
+## Spicrawl (optional)
+
+These commands need only `SPICRAWL_API_KEY`:
+
+| Command | What it does | Uses |
+|---------|--------------|------|
+| `site-check <url> [--limit 10]` | AEO audit across a site | 1 map request (3 credits in our test runs) |
+| `cited-pages <url...> --brand <name>` | How often cited pages name you, with a quote | 1 scrape per URL |
+| `brand-profile <url>` | Name and description from a homepage | 8 credits |
+| `alerts [list\|add\|check\|remove]` | Daily change alerts on pages | 1 monitor per page |
+
+Alerts notify nobody unless `SPICRAWL_WEBHOOK_ID` is set; read them with `alerts list`.
+
 ## Setup
 
 - Node.js 20.12 or newer.

@@ -14,6 +14,7 @@ import {
   type VisibilityReport,
 } from "../../lib/server/visibility";
 import type { AuditReport } from "../../lib/server/audit";
+import { SPICRAWL_COMMANDS, runSpicrawlCommand } from "./spicrawl";
 import { COMMANDS, commandHelp, describe, overviewHelp } from "./spec";
 
 export interface CliDeps {
@@ -62,6 +63,7 @@ export interface ParsedValues {
   "min-score"?: string;
   target?: string;
   limit?: string;
+  id?: string;
   json?: boolean;
   install?: boolean;
   dir?: string;
@@ -473,8 +475,11 @@ async function dispatch(argv: string[], deps: CliDeps): Promise<number> {
       return EXIT.ok;
     }
 
-    default:
-      throw new UsageError(`Unknown command "${command}"`);
+    default: {
+      if (!SPICRAWL_COMMANDS.includes(command))
+        throw new UsageError(`Unknown command "${command}"`);
+      return runSpicrawlCommand(command, rest, o, deps, (message) => new UsageError(message));
+    }
   }
 }
 

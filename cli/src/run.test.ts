@@ -316,6 +316,10 @@ test("cli: help --json describes every command for agents", async () => {
       "serp",
       "skill",
       "engines",
+      "site-check",
+      "cited-pages",
+      "brand-profile",
+      "alerts",
     ],
   );
   const check = d.commands[0];
@@ -406,6 +410,7 @@ test("cli: every flag in the spec is parsed", async () => {
     "json",
     "install",
     "dir",
+    "id",
   ];
   for (const c of COMMANDS)
     for (const o of c.options) assert.ok(known.includes(o.name), o.name);

@@ -128,7 +128,7 @@ function formatPlatforms(platforms: PlatformResult[]): string {
 }
 
 function formatSerp(serp: SerpResult | null): string {
-  if (!serp) return "No SERP data available.";
+  if (!serp || serp.notRun) return "No SERP data available.";
   const lines = [
     `Target organic rank: ${serp.targetRank ?? "Not found in top results"}`,
     `Total organic results: ${serp.totalResults}`,

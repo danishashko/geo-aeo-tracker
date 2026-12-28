@@ -20,6 +20,10 @@ Run `npx -y geo-aeo-tracker help --json` once. It lists every command, flag, cos
    Ask the user before running more than 3 prompts, because each engine call is billed.
 4. **Google rank (paid, optional):** `npx -y geo-aeo-tracker serp "<keyword>" --target <domain> --json`.
 
+## Spicrawl commands
+
+With `SPICRAWL_API_KEY` set, `site-check`, `cited-pages`, `brand-profile` and `alerts` are available. They are billed, so ask before repeating them.
+
 ## Reading results
 
 - `summary.averageVisibility` (0-100) is the headline. Per engine: `visibilityScore`, `sentiment`, `brandMentions`, `competitorMentions`, `websiteCited`, `sources`.

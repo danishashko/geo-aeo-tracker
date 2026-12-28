@@ -17,6 +17,8 @@ import {
   timeoutFromEnv,
   type ScrapeFn,
 } from "./visibility";
+import { spicrawlEnabled } from "./spicrawl";
+import { registerSpicrawlTools } from "./mcp-spicrawl";
 
 export const MCP_SERVER_VERSION = "1.10.0";
 export { ENGINE_TIMEOUT_MS };
@@ -246,6 +248,8 @@ export function createMcpServer(deps: McpDeps): McpServer {
       }
     },
   );
+
+  if (spicrawlEnabled()) registerSpicrawlTools(server, deps.audit);
 
   return server;
 }

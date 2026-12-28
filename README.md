@@ -190,6 +190,7 @@ cp .env.example .env
 #### What each variable does
 
 - **`BRIGHT_DATA_KEY`** — unlocks live AI-engine tracking. This is the one that matters: with no key the dashboard loads the sample dataset and tells you so in a banner. Add it and the same dashboard goes live.
+- **`SPICRAWL_API_KEY`** — optional. With `BRIGHT_DATA_KEY` empty, web pages are read through the Spicrawl scrape API for `/api/unlocker`, `/api/site-context` and the page reads in `/api/bulk-sro`. It does not replace Bright Data's AI answer scrapers or SERP, and the dashboard stays on the sample dataset.
 - **`OPENROUTER_KEY`** — powers LLM analysis (`/api/analyze`, `/api/sro-analyze`, `/api/site-context`). Without it, scraping still works and the analysis panels report that they are not configured. Model override via `OPENROUTER_MODEL` (default `google/gemini-3.5-flash`).
 - **`GEMINI_API_KEY`** — **separate from OpenRouter.** It powers only the Gemini *grounding* stage of the `bulk-sro` API, which uses Google Search grounding to see which pages Gemini actually cites in real time. OpenRouter can't do that, which is why it is its own key. Missing key skips that one stage; the rest of the SRO pipeline runs.
 - **`BRIGHT_DATA_DATASET_*`** — **you don't need these.** The app includes the default dataset IDs. Check [engine availability](#which-ai-engines-does-it-track) before a live run. Set one only to point an engine at a custom or private dataset from the [Scrapers Library](https://brightdata.com/cp/scrapers).

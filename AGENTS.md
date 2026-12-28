@@ -32,6 +32,7 @@ Source of truth: `.env.example`. All are optional. The app builds and boots with
 | Variable | Used by | Without it |
 |---|---|---|
 | `BRIGHT_DATA_KEY` | all scraping routes, `app/page.tsx` | Home page switches to demo data. Scrape routes return errors. **Bills Bright Data** |
+| `SPICRAWL_API_KEY` | `lib/server/unlocker.ts` | Page reads need `BRIGHT_DATA_KEY`. Ignored when that is set. Only reads pages: no AI answers or SERP, and demo mode stays on. **Bills Spicrawl** |
 | `OPENROUTER_KEY` | `app/api/analyze/route.ts`, `app/api/site-context/route.ts`, `lib/server/openrouter-sro.ts` | Analysis panels show "not configured". Scraping still works. **Bills OpenRouter** |
 | `OPENROUTER_MODEL` | same files | Defaults to `google/gemini-3.5-flash` |
 | `GEMINI_API_KEY` | `lib/server/gemini-grounding.ts` | Only the SRO grounding stage is skipped. **Bills Google** |

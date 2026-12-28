@@ -3,6 +3,8 @@ import type { ScrapedPage } from "./sro-types";
 import { fetchWithTimeout } from "./http";
 
 const API_URL = "https://api.brightdata.com/request";
+// Optional second page reader, used only when BRIGHT_DATA_KEY is not set.
+const SPICRAWL_URL = "https://api.spicrawl.com/v1/scrape";
 
 function extractDomain(url: string): string {
   try {
@@ -59,7 +61,9 @@ function failedPage(url: string, error: string): ScrapedPage {
 
 export async function scrapePage(url: string): Promise<ScrapedPage> {
   const apiKey = process.env.BRIGHT_DATA_KEY;
-  if (!apiKey) return failedPage(url, "BRIGHT_DATA_KEY is not configured");
+  const spicrawlKey = apiKey ? "" : (process.env.SPICRAWL_API_KEY ?? "").trim();
+  if (!apiKey && !spicrawlKey)
+    return failedPage(url, "BRIGHT_DATA_KEY is not configured");
 
   // Every caller passes user- or SERP-supplied URLs, so validate here.
   try {
@@ -71,27 +75,41 @@ export async function scrapePage(url: string): Promise<ScrapedPage> {
   const zone = process.env.BRIGHT_DATA_UNLOCKER_ZONE || "web_unlocker1";
 
   try {
-    const response = await fetchWithTimeout(API_URL, {
+    const response = await fetchWithTimeout(spicrawlKey ? SPICRAWL_URL : API_URL, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${apiKey}`,
+        Authorization: `Bearer ${spicrawlKey || apiKey}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        zone,
-        url,
-        format: "raw",
-        data_format: "markdown",
-      }),
+      body: JSON.stringify(
+        spicrawlKey
+          ? // Whole page and no cached copy, to match what Web Unlocker returns.
+            {
+              url,
+              response_format: "markdown",
+              main_content_only: false,
+              cache: false,
+            }
+          : { zone, url, format: "raw", data_format: "markdown" },
+      ),
     });
 
     if (!response.ok) {
       const body = await response.text().catch(() => "");
       console.error(
-        `[unlocker] Bright Data ${response.status}: ${body.slice(0, 500)}`,
+        `[unlocker] ${spicrawlKey ? "Spicrawl" : "Bright Data"} ${response.status}: ${body.slice(0, 500)}`,
       );
+      if (spicrawlKey && response.status === 429)
+        throw new Error(
+          "Spicrawl rate or daily scrape limit reached (HTTP 429). Try again later or check your Spicrawl plan.",
+        );
       throw new Error(`Page fetch failed (HTTP ${response.status}).`);
     }
+
+    // Spicrawl answers 200 when the site itself refused; the site's status is here.
+    const siteStatus = Number(response.headers.get("x-target-status"));
+    if (spicrawlKey && siteStatus >= 400)
+      throw new Error(`Page fetch failed (HTTP ${siteStatus}).`);
 
     const markdown = await response.text();
 
@@ -106,6 +124,7 @@ export async function scrapePage(url: string): Promise<ScrapedPage> {
       metaDescription: "",
     };
   } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
     return {
       url,
       domain: extractDomain(url),
@@ -115,7 +134,8 @@ export async function scrapePage(url: string): Promise<ScrapedPage> {
       contentSnippet: "",
       fullText: "",
       metaDescription: "",
-      error: err instanceof Error ? err.message : String(err),
+      // fetch() quotes a malformed header value, which would include the key.
+      error: spicrawlKey ? message.replaceAll(spicrawlKey, "[redacted]") : message,
     };
   }
 }

@@ -18,6 +18,19 @@ test("a slow site gets advice the user can follow", async () => {
       () => Response.json({ detail: "Retry with fewer `include` sections" }, { status: 504 }),
       () => readBrandProfile("https://93.184.216.34/"),
     ),
-    { message: "The site took too long to read. Nothing was charged. Please try again.", status: 504 },
+    { message: "The site took too long to read, twice. Nothing was charged. Please try again later.", status: 504 },
   );
+});
+
+test("one timeout is retried", async () => {
+  let calls = 0;
+  const { result } = await withSpicrawl(
+    () =>
+      ++calls === 1
+        ? Response.json({ detail: "slow" }, { status: 504 })
+        : Response.json({ final_url: "https://acme.example/", identity: { name: "Acme" }, credits: 8 }),
+    () => readBrandProfile("https://93.184.216.34/"),
+  );
+  assert.equal(calls, 2);
+  assert.equal(result.brandName, "Acme");
 });

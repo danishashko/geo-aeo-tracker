@@ -65,7 +65,7 @@ interface Span {
 }
 
 /** All non-overlapping matches across terms; where terms overlap the longest wins. */
-function matchSpans(text: string, terms: string[]): Span[] {
+export function matchSpans(text: string, terms: string[]): Span[] {
   const all: Span[] = [];
   for (const term of terms) {
     if (!term.trim()) continue;

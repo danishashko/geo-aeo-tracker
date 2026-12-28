@@ -87,7 +87,7 @@ export async function fetchSerp(
 
   if (!apiKey) {
     console.error("[SERP] Missing BRIGHT_DATA_KEY");
-    return emptyResult(keyword);
+    return { ...emptyResult(keyword), notRun: true };
   }
 
   const targetDomain = extractDomain(targetUrl);

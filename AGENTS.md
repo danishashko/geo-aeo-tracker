@@ -32,6 +32,9 @@ Source of truth: `.env.example`. All are optional. The app builds and boots with
 | Variable | Used by | Without it |
 |---|---|---|
 | `BRIGHT_DATA_KEY` | all scraping routes, `app/page.tsx` | Home page switches to demo data. Scrape routes return errors. **Bills Bright Data** |
+| `SPICRAWL_API_KEY` | `lib/server/unlocker.ts`, `lib/server/spicrawl.ts` | No Spicrawl Tools tab. Page reads need `BRIGHT_DATA_KEY`, and reads ignore this key when that is set. **Bills Spicrawl** |
+| `SPICRAWL_MONITOR_TOKEN` | `app/api/spicrawl/monitors/route.ts` | Page alerts answer 503 |
+| `SPICRAWL_WEBHOOK_ID` | `lib/server/page-monitors.ts` | Page alerts notify nobody; changes are only listed |
 | `OPENROUTER_KEY` | `app/api/analyze/route.ts`, `app/api/site-context/route.ts`, `lib/server/openrouter-sro.ts` | Analysis panels show "not configured". Scraping still works. **Bills OpenRouter** |
 | `OPENROUTER_MODEL` | same files | Defaults to `google/gemini-3.5-flash` |
 | `GEMINI_API_KEY` | `lib/server/gemini-grounding.ts` | Only the SRO grounding stage is skipped. **Bills Google** |
@@ -81,6 +84,7 @@ All routes are unauthenticated except `state`. Limits are requests per IP per pa
 | `app/api/rank-signal/route.ts` | GET, POST | Rank Signal paired A/B trials for one signal, streamed as server-sent events. GET lists signals and allowed judge models. `maxDuration` 300 | 6 | OpenRouter, Bright Data |
 | `app/api/audit/route.ts` | POST | AEO page audit, fetches the page directly. Logic in `lib/server/audit.ts` (`runAudit`) | 30 | Nothing |
 | `app/api/mcp/route.ts` | POST | Remote MCP server, stateless Streamable HTTP. Needs `MCP_TOKEN` as a Bearer token. Tools in `lib/server/mcp.ts`: `list_engines`, `check_visibility`, `google_serp`, `audit_page` (`runAudit` from `lib/server/audit.ts`). GET and DELETE answer 405. `maxDuration` 300 | 30 | Bright Data |
+| `app/api/spicrawl/{site-check,cited-pages,brand-profile,monitors}/route.ts` | POST | Spicrawl Tools. 404 without a key; `monitors` needs `x-monitor-token` | 2 to 30 | Spicrawl |
 | `app/api/state/route.ts` | GET, PUT, DELETE | Cloud KV sync, needs the `x-sync-secret` header | 30 | Supabase |
 
 ## Conventions

@@ -42,6 +42,7 @@ import { ALL_PROVIDERS, PROVIDER_LABELS } from "@/components/dashboard/types";
 
 import { changes, gaps, history } from "@/lib/analytics";
 import { restoreEngines, skipReason } from "@/lib/engine-coverage";
+import { SpicrawlTools } from "./dashboard/spicrawl/tools-tab";
 import { WorkspaceShell } from "./dashboard/workspace-shell";
 import {
   RunControls,
@@ -140,7 +141,12 @@ function saveWithNotice(
 export function SovereignDashboard({
   demoMode = false,
   demoReason = "explicit",
-}: { demoMode?: boolean; demoReason?: "explicit" | "no-key" } = {}) {
+  spicrawlTools = false,
+}: {
+  demoMode?: boolean;
+  demoReason?: "explicit" | "no-key";
+  spicrawlTools?: boolean;
+} = {}) {
   const [activeTab, setActiveTab] = useState<TabKey>("Visibility Analytics");
   const [state, setState] = useState<AppState>(
     demoMode ? DEMO_STATE : defaultState,
@@ -1382,6 +1388,10 @@ ${exampleJson}`,
       return null; // rendered persistently below to preserve state
     }
 
+    if (activeTab === "Spicrawl Tools") {
+      return null; // rendered persistently below to preserve results
+    }
+
     if (activeTab === "Documentation") {
       return <DocumentationTab />;
     }
@@ -1423,6 +1433,7 @@ ${exampleJson}`,
       theme={theme}
       cycleTheme={cycleTheme}
       runs={filteredRuns}
+      spicrawl={spicrawlTools}
     >
       <PendingChecks
         checks={pending}
@@ -1468,12 +1479,26 @@ ${exampleJson}`,
       )}
       {activeTab === "Visibility Analytics" || activeTab === "Engine coverage"
         ? renderActiveTab()
-        : activeTab !== "SRO Analysis" && (
+        : activeTab !== "SRO Analysis" &&
+          activeTab !== "Spicrawl Tools" && (
             <section className="ws-section">{renderActiveTab()}</section>
           )}
       <section hidden={activeTab !== "SRO Analysis"} className="ws-section">
         <SROAnalysisTab demoMode={demoMode} />
       </section>
+      {spicrawlTools && (
+        <section hidden={activeTab !== "Spicrawl Tools"} className="ws-section">
+          <SpicrawlTools
+            demoMode={demoMode}
+            brand={state.brand}
+            competitors={state.competitors}
+            runs={state.runs}
+            onApplyBrand={(patch) =>
+              setState((prev) => ({ ...prev, brand: { ...prev.brand, ...patch } }))
+            }
+          />
+        </section>
+      )}
     </WorkspaceShell>
   );
 }

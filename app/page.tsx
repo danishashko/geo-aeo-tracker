@@ -1,5 +1,6 @@
 import { SovereignDashboard } from "@/components/sovereign-dashboard";
 import { isDemoDeploy } from "@/lib/agent-discovery";
+import { spicrawlEnabled } from "@/lib/server/spicrawl";
 
 // Demo mode has two triggers.
 //
@@ -21,6 +22,7 @@ export default function Home() {
     <SovereignDashboard
       demoMode={isDemoOnly}
       demoReason={!hasBrightDataKey && !explicitDemo ? "no-key" : "explicit"}
+      spicrawlTools={spicrawlEnabled()}
     />
   );
 }

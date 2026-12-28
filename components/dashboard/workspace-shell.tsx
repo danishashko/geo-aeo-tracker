@@ -27,6 +27,7 @@ import {
   Sun,
   Table2,
   Timer,
+  Wrench,
   Trash2,
   Users,
   Utensils,
@@ -55,6 +56,7 @@ const items: Record<TabKey, [string, LucideIcon]> = {
   Automation: ["Automation", Timer],
   "Engine coverage": ["Engine coverage", Activity],
   Documentation: ["Documentation", BookOpen],
+  "Spicrawl Tools": ["Spicrawl tools", Wrench],
 };
 const groups: [string, TabKey[]][] = [
   [
@@ -256,6 +258,7 @@ type ShellProps = {
   theme: "system" | "light" | "dark";
   cycleTheme: () => void;
   runs: ScrapeRun[];
+  spicrawl: boolean;
   children: ReactNode;
 };
 export function WorkspaceShell(p: ShellProps) {
@@ -416,6 +419,7 @@ export function WorkspaceShell(p: ShellProps) {
             <div key={label}>
               <p>{label}</p>
               {keys.map(navItem)}
+              {label === "Research" && p.spicrawl && navItem("Spicrawl Tools")}
             </div>
           ))}
         </nav>

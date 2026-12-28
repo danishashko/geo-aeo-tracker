@@ -14,6 +14,8 @@
 - `check "<buyer question>" --brand <name> [--competitor a,b] [--website domain] [--engine id] [--country CC] --json`: asks each engine the prompt in parallel and returns per-engine `visibilityScore` (0-100), `sentiment`, `brandMentions`, `competitorMentions`, `websiteCited`, `sources` and the full `answer`, plus `summary.averageVisibility`. Bills Bright Data once per engine; 30 s to 5 min.
 - `serp "<keyword>" --target <domain> --json`: Google organic results and `targetRank`. Bills Bright Data once.
 
+- With `SPICRAWL_API_KEY`: `site-check <url>`, `cited-pages <url...> --brand <name>`, `brand-profile <url>`, `alerts`. Each prints what it uses on stderr.
+
 ## Rules for agents
 
 - Needs `BRIGHT_DATA_KEY` in the environment (or `.env` in the working folder) for live `check`, `resume` and `serp`. Never ask the user to paste it into chat.

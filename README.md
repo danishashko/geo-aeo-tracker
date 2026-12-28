@@ -190,6 +190,7 @@ cp .env.example .env
 #### What each variable does
 
 - **`BRIGHT_DATA_KEY`** — unlocks live AI-engine tracking. This is the one that matters: with no key the dashboard loads the sample dataset and tells you so in a banner. Add it and the same dashboard goes live.
+- **`SPICRAWL_API_KEY`**: optional. With `BRIGHT_DATA_KEY` empty, web pages are read through the Spicrawl scrape API for `/api/unlocker`, `/api/site-context` and the page reads in `/api/bulk-sro`. It also adds the **Spicrawl Tools** tab. It does not replace Bright Data's AI answer scrapers or SERP, and the dashboard stays on the sample dataset. See [Spicrawl](#spicrawl-optional).
 - **`OPENROUTER_KEY`** — powers LLM analysis (`/api/analyze`, `/api/sro-analyze`, `/api/site-context`). Without it, scraping still works and the analysis panels report that they are not configured. Model override via `OPENROUTER_MODEL` (default `google/gemini-3.5-flash`).
 - **`GEMINI_API_KEY`** — **separate from OpenRouter.** It powers only the Gemini *grounding* stage of the `bulk-sro` API, which uses Google Search grounding to see which pages Gemini actually cites in real time. OpenRouter can't do that, which is why it is its own key. Missing key skips that one stage; the rest of the SRO pipeline runs.
 - **`BRIGHT_DATA_DATASET_*`** — **you don't need these.** The app includes the default dataset IDs. Check [engine availability](#which-ai-engines-does-it-track) before a live run. Set one only to point an engine at a custom or private dataset from the [Scrapers Library](https://brightdata.com/cp/scrapers).
@@ -276,6 +277,25 @@ By default, **all your data stays in your browser** (IndexedDB). That's great fo
 - All app state keyed by workspace (`sovereign-aeo-tracker-*`) — runs, prompts, settings, SRO results.
 - NOT synced (kept local on purpose): theme preference, workspace list, active workspace — these are per-device UI choices.
 
+## Spicrawl (optional)
+
+Set `SPICRAWL_API_KEY` for extra site tools. With `BRIGHT_DATA_KEY` also set, tracking works as before and only the extra tab is added.
+
+The dashboard decides at build time which tabs to show: set the keys before `npm run build`.
+
+| Tool | What it does | Uses |
+|------|--------------|------|
+| Site check | "Which pages need work?" Runs the AEO audit on up to 25 pages and lists the fixes that repeat | 1 map request (3 credits in each of our test runs) |
+| Cited pages | "Do the cited pages name us?" Counts each name, with a quote | 1 scrape per page, up to 10 |
+| Page alerts | Daily change alerts on cited and competitor pages | 1 monitor per page |
+| Brand profile | Fills brand name, description and website from a homepage | 1 brand request (8 credits) |
+
+The same tools are CLI commands (`site-check`, `cited-pages`, `alerts`, `brand-profile`) and MCP tools.
+
+- **Page alerts notify nobody** unless `SPICRAWL_WEBHOOK_ID` names a Spicrawl webhook. Without it, changes are listed in the tab and by `alerts list`. A new monitor is checked once when created, then daily, 1 credit a check.
+- **JavaScript:** the site check reads the HTML the server sends and runs no JavaScript. The other page reads go through Spicrawl, which can still return a JavaScript page without its content. A page with almost no text is reported as unreadable, but one that returns only its menus counts as read.
+- **Who can spend your key:** like the other API routes, these have no login, only a per-IP rate limit. Do not expose a deploy with keys to strangers without your own authentication. Page alerts keep spending after the request ends, so their route also needs `SPICRAWL_MONITOR_TOKEN`, entered in the tab. None of this is available on demo-only deploys.
+
 ## MCP server
 
 Your deploy doubles as a remote MCP server at `/api/mcp` (Streamable HTTP, stateless). Agents get four tools that run on your own keys:
@@ -286,6 +306,8 @@ Your deploy doubles as a remote MCP server at `/api/mcp` (Streamable HTTP, state
 | `check_visibility` | One prompt sent to the selected engines in parallel. Per engine: visibility score (0 to 100, same scoring as the dashboard), sentiment, brand and competitor mentions, cited sources and whether your site is cited | Bright Data, once per engine |
 | `google_serp` | Google organic results for a keyword and your domain's rank | Bright Data, once |
 | `audit_page` | The AEO audit from the dashboard: llms.txt, AI crawler access, Schema.org, BLUF, headings and more, scored 0 to 100 | Nothing |
+
+With `SPICRAWL_API_KEY` set there are also `site_check`, `read_cited_pages`, `read_brand_profile` and `page_alerts`.
 
 **1. Turn it on.** Set a long random `MCP_TOKEN` in `.env` (or in Vercel environment variables) and restart. Without it `/api/mcp` answers 503, because the tools spend your Bright Data balance.
 
@@ -398,6 +420,7 @@ engines that miss us, the competitors they name instead, and the top 3 fixes.
 | `POST /api/bulk-sro` | Node.js | SSE streaming — bulk SRO analysis across multiple keywords |
 | `POST /api/rank-signal` | Node.js | SSE streaming — Rank Signal paired A/B trials for one signal (GET returns signals + allowed judge models) |
 | `POST /api/mcp` | Node.js | Remote MCP server (Streamable HTTP, stateless). Needs `MCP_TOKEN` as a Bearer token; see [MCP server](#mcp-server) |
+| `POST /api/spicrawl/*` | Node.js | Spicrawl Tools: `site-check`, `cited-pages`, `monitors`, `brand-profile`. 404 without `SPICRAWL_API_KEY` |
 | `GET/PUT/DELETE /api/state` | Node.js | Cloud KV store proxy — reads/writes to Supabase using service-role key (disabled when cloud not configured) |
 
 All routes include input validation and error handling. Most routes use in-memory caching to minimize API costs.

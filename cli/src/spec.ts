@@ -209,6 +209,77 @@ function historyCommand(
   };
 }
 
+const spicrawlCommand = (
+  c: Pick<CommandSpec, "name" | "summary" | "useWhen" | "usage" | "args" | "cost" | "jsonOutput" | "examples"> & { options?: OptionSpec[] },
+): CommandSpec => ({
+  ...c,
+  options: [...(c.options ?? []), JSON_OPT],
+  needsKey: false,
+  duration: "Seconds to a few minutes",
+});
+
+const LIMIT: OptionSpec = {
+  name: "limit",
+  type: "string",
+  value: "<1-25>",
+  default: 10,
+  description: "Most pages to check",
+};
+const JOB_ID: OptionSpec = { name: "id", type: "string", value: "<id>", description: "Collect a job started earlier, without paying again" };
+const WAIT: OptionSpec = { name: "timeout", type: "string", value: "<seconds>", default: 300, description: "Longest wait for the job" };
+const TERM = (name: string, description: string): OptionSpec => ({ name, type: "string", value: "<name>", multiple: true, description });
+
+const SPICRAWL_SPECS: CommandSpec[] = [
+  spicrawlCommand({
+    name: "site-check",
+    summary: "Run the AEO audit on many pages of a site (needs SPICRAWL_API_KEY)",
+    useWhen: "You want to know how many pages of a site need work, and which fixes repeat most.",
+    usage: "geo-aeo-tracker site-check <url> [--limit <n>] [--json]",
+    args: [{ name: "url", description: "Site to check", required: true }],
+    options: [LIMIT],
+    cost: "1 Spicrawl map request (3 credits in our test runs)",
+    jsonOutput: { needWork: "Checked pages scoring under 80", topFixes: "Most common failed checks", "pages[]": "url, score, failed, error" },
+    examples: ["geo-aeo-tracker site-check https://hubspot.com --limit 10"],
+  }),
+  spicrawlCommand({
+    name: "cited-pages",
+    summary: "See which cited pages name your brand or a competitor (needs SPICRAWL_API_KEY)",
+    useWhen: "After check, to read the sources an AI engine cited.",
+    usage: "geo-aeo-tracker cited-pages <url...> --brand <name> [--competitor <name>] [--json]",
+    args: [{ name: "url", description: "1 to 10 cited pages", required: true }],
+    options: [
+      { name: "brand", type: "string", value: "<name>", description: "Brand name (required)" },
+      TERM("alias", "Other names for the brand"),
+      TERM("competitor", "Competitor names to look for"),
+      JOB_ID,
+      WAIT,
+    ],
+    cost: "1 Spicrawl scrape per URL, in one batch",
+    jsonOutput: { "pages[].brand / competitors": "Names found on the page", batchId: "For --id" },
+    examples: ["geo-aeo-tracker cited-pages https://example.com/best-crm --brand HubSpot --competitor Pipedrive"],
+  }),
+  spicrawlCommand({
+    name: "brand-profile",
+    summary: "Read brand name and description from a homepage (needs SPICRAWL_API_KEY)",
+    useWhen: "Setting up a project for a brand you do not know yet.",
+    usage: "geo-aeo-tracker brand-profile <url> [--json]",
+    args: [{ name: "url", description: "Homepage", required: true }],
+    cost: "1 Spicrawl brand request (8 credits)",
+    jsonOutput: { "brandName / description / website": "What the homepage says" },
+    examples: ["geo-aeo-tracker brand-profile hubspot.com"],
+  }),
+  spicrawlCommand({
+    name: "alerts",
+    summary: "Daily change alerts on cited and competitor pages (needs SPICRAWL_API_KEY)",
+    useWhen: "You want to know when a page AI engines cite changes.",
+    usage: "geo-aeo-tracker alerts [list | add <url...> | check <id> | remove <id>] [--json]",
+    args: [{ name: "action", description: "list (default), add, check or remove", required: false }],
+    cost: "One monitor per new page: checked once when created, then daily, 1 credit a check",
+    jsonOutput: { "list": "id, url, lastCheckedAt, lastChangedAt, diff" },
+    examples: ["geo-aeo-tracker alerts add https://competitor.example/pricing"],
+  }),
+];
+
 export const COMMANDS: CommandSpec[] = [
   {
     ...CHECK,
@@ -422,12 +493,13 @@ export const COMMANDS: CommandSpec[] = [
     },
     examples: ["geo-aeo-tracker engines --json"],
   },
+  ...SPICRAWL_SPECS,
 ];
 
 export const EXIT_CODES = {
   "0": "OK",
   "1": "Failed: no engine answered, page unreachable or blocked, no search results",
-  "2": "Bad usage or missing BRIGHT_DATA_KEY. Nothing was billed",
+  "2": "Bad usage or missing BRIGHT_DATA_KEY (or the key named in the message). Nothing was billed",
   "3": "Ran fine, but the score is below --min-score",
 };
 
@@ -435,6 +507,8 @@ export const ENVIRONMENT = {
   BRIGHT_DATA_KEY:
     "Required for live check, resume and serp. https://brightdata.com/?utm_source=geo-tracker-os",
   BRIGHT_DATA_SERP_ZONE: "SERP API zone name (default serp_api1)",
+  SPICRAWL_API_KEY:
+    "Runs site-check, cited-pages, brand-profile and alerts",
   ".env files":
     ".env.local and .env in the current folder are read; shell variables win",
 };

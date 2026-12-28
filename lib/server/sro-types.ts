@@ -79,6 +79,8 @@ export interface SerpResult {
   totalResults: number;
   organicResults: SerpOrganicResult[];
   targetRank: number | null;
+  /** No search could run, so an empty result says nothing about ranking. */
+  notRun?: boolean;
   topCompetitors: string[];
 }
 

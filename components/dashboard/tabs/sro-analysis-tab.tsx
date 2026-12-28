@@ -784,6 +784,11 @@ export function SROAnalysisTab({
               <div className="mb-2 text-sm font-semibold text-th-text">
                 <ChartColumn size={17} className="inline-block align-middle" /> SERP Ranking
               </div>
+              {s.serp.notRun ? (
+                <p className="text-sm text-th-text-secondary">
+                  No search was run, so there is no ranking to show. Search needs BRIGHT_DATA_KEY.
+                </p>
+              ) : (
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 <Stat
                   label="Organic Rank"
@@ -800,6 +805,7 @@ export function SROAnalysisTab({
                   value={String(s.serp.topCompetitors.length)}
                 />
               </div>
+              )}
               {s.serp.organicResults.length > 0 && (
                 <div className="mt-3 space-y-1 max-h-48 overflow-y-auto">
                   {s.serp.organicResults.slice(0, 10).map((r) => (
